@@ -2,6 +2,7 @@ services:
   cohab-db:
     image: 'postgres:16-alpine'
     container_name: cohab-db
+    restart: unless-stopped
     environment:
       - POSTGRES_DB=${COHAB_DB}
       - POSTGRES_PASSWORD=${COHAB_DB_PASSWORD}
@@ -14,6 +15,7 @@ services:
   kafka1:
     image: apache/kafka:4.0.2
     container_name: ${KAFKA_DOMAIN_1}
+    restart: unless-stopped
     ports:
       - "127.0.0.1:9092:9092"
     environment:
@@ -66,7 +68,7 @@ services:
     volumes:
       - event_data:/var/lib/postgresql/data
     command: postgres -p ${EVENT_DB_PORT}
-    restart: always
+    restart: unless-stopped
 
   cohab-back:
     build:
@@ -97,6 +99,7 @@ services:
       - cohab-db
       - kafka1
       - redis
+    restart: unless-stopped
 
   cohab-front:
     build:
@@ -105,6 +108,7 @@ services:
       tags:
         - cohab-frontend
     image: 'cohab-frontend'
+    restart: unless-stopped
     ports:
       - 127.0.0.1:${OUTER_FRONTEND_PORT}:80
 
@@ -136,6 +140,7 @@ services:
       - MONGO_DB=${MONGO_DB}
       - MONGO_USER=${MONGO_USER}
       - MONGO_PASSWORD=${MONGO_PASSWORD}
+    restart: unless-stopped
     volumes:
       - ./src/main/resources/certs/public.pem:/app/src/main/resources/certs/public.pem
 
