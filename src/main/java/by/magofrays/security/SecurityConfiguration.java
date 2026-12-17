@@ -1,6 +1,7 @@
 package by.magofrays.security;
 
 import by.magofrays.security.filter.JwtAuthFilter;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.SneakyThrows;
 import org.springframework.context.annotation.Bean;
@@ -9,6 +10,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.security.access.expression.method.DefaultMethodSecurityExpressionHandler;
 import org.springframework.security.access.expression.method.MethodSecurityExpressionHandler;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.AuthenticationManagerResolver;
 import org.springframework.security.config.annotation.authentication.builders.AuthenticationManagerBuilder;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -17,6 +19,7 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtIssuerAuthenticationManagerResolver;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
@@ -30,10 +33,10 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 @RequiredArgsConstructor
 public class SecurityConfiguration {
 
-    private final JwtAuthFilter jwtAuthFilter;
     private final AuthService authService;
     private final CorsProperties corsProperties;
     private final FamilyPermissionEvaluator familyPermissionEvaluator;
+    private final MultitenancyAuthenticationResolver multitenancyResolver;
 
     @Bean
     public PasswordEncoder passwordEncoder() {
@@ -63,12 +66,15 @@ public class SecurityConfiguration {
     }
 
     @Bean
+    public AuthenticationManagerResolver<HttpServletRequest> authenticationManagerResolver() {
+        return new JwtIssuerAuthenticationManagerResolver(multitenancyResolver);
+    }
+    @Bean
     @SneakyThrows
     public SecurityFilterChain securityFilterChain(HttpSecurity security) {
-        security.addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
-
         security
                 .csrf(AbstractHttpConfigurer::disable)
+                .formLogin(AbstractHttpConfigurer::disable)
                 .cors(cors -> cors.configurationSource(corsConfiguration()))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth ->
@@ -78,8 +84,9 @@ public class SecurityConfiguration {
                                 .requestMatchers("/admin/**").hasAuthority("ADMIN")
                                 .requestMatchers("/api/auth/**").permitAll()
                                 .anyRequest().authenticated())
-                .formLogin(AbstractHttpConfigurer::disable)
-                .securityMatcher("/**");
+                .oauth2ResourceServer(oauth2 -> oauth2.authenticationManagerResolver(
+                        null
+                ));
         return security.build();
     }
 

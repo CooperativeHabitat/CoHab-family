@@ -4,16 +4,15 @@ package by.magofrays.security;
 import by.magofrays.entity.SuperRole;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.Builder;
-import lombok.Data;
 import lombok.Getter;
-import org.springframework.security.core.userdetails.UserDetails;
+import org.jspecify.annotations.Nullable;
+import org.springframework.security.authentication.AbstractAuthenticationToken;
 
 import java.util.List;
 import java.util.UUID;
 
 @Builder
-@Data
-public class MemberPrincipal implements UserDetails {
+public class MemberPrincipal extends AbstractAuthenticationToken {
     @Getter
     private UUID id;
     private String username;
@@ -22,18 +21,12 @@ public class MemberPrincipal implements UserDetails {
     private SuperRole superRole;
 
     @Override
-    public List<SuperRole> getAuthorities() {
+    public @Nullable Object getCredentials() {
         return List.of(superRole);
     }
 
     @Override
-    public String getPassword() {
-        return password;
+    public @Nullable Object getPrincipal() {
+        return id;
     }
-
-    @Override
-    public String getUsername() {
-        return username;
-    }
-
 }

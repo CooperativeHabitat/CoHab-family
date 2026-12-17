@@ -66,6 +66,8 @@ public class MemberService {
         return memberRepository.findByUsername(username).map(memberMapper::toDto);
     }
 
+    public Optional<>
+
     @Transactional
     public ReadMemberDto updatePersonalInfo(UpdatePersonalInfoRequest personalInfoRequest) {
         var member = memberRepository.findByUsername(personalInfoRequest.username())

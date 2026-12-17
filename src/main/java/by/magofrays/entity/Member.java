@@ -15,10 +15,12 @@ import java.util.UUID;
 @NoArgsConstructor
 public class Member {
     @Id
-    @GeneratedValue
+    @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
     private String username;
+
+    private String email;
 
     @OneToOne(mappedBy = "member", cascade = CascadeType.ALL, orphanRemoval = true)
     private PersonalInfo personalInfo;
@@ -29,7 +31,13 @@ public class Member {
     @Builder.Default
     private List<FamilyMember> familyMembers = new ArrayList<>();
 
-    private SuperRole superRole;
+    @ManyToMany(cascade = {CascadeType.PERSIST, CascadeType.MERGE})
+    @JoinTable(
+            name = "global_authorities_mapping",
+            joinColumns = @JoinColumn(name = "member_id"),
+            inverseJoinColumns = @JoinColumn(name = "global_authority_id")
+    )
+    private List<GlobalAuthority> globalAuthorities = new ArrayList<>();
 
     @OneToMany(mappedBy = "createdBy")
     @Builder.Default

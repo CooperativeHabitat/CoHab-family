@@ -7,6 +7,7 @@ import org.springframework.stereotype.Component;
 
 import java.security.interfaces.RSAPrivateKey;
 import java.security.interfaces.RSAPublicKey;
+import java.time.Duration;
 
 @Component
 @Data
@@ -14,5 +15,5 @@ import java.security.interfaces.RSAPublicKey;
 public class JwtProperties {
     private RSAPrivateKey privateKey;
     private RSAPublicKey publicKey;
-    private Integer expiresAt;
+    private Duration expiresAt;
 }
