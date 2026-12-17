@@ -80,6 +80,10 @@ services:
       - COHAB_DB_CONTAINER_NAME=${COHAB_DB_CONTAINER_NAME}
       - COHAB_DB_PORT=${COHAB_DB_PORT}
       - JWT_EXPIRES_AT=${JWT_EXPIRES_AT}
+      - REFRESH_TOKEN_TTL=${REFRESH_TOKEN_TTL:-30d}
+      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
+      - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-}
+      - GOOGLE_REDIRECT_URI=${GOOGLE_REDIRECT_URI:-}
       - ALLOWED_ORIGINS=${ALLOWED_ORIGINS}
       - ALLOWED_METHODS=${ALLOWED_METHODS}
       - COHAB_SERVER_PORT=${COHAB_SERVER_PORT}
@@ -92,7 +96,7 @@ services:
     ports:
       - 127.0.0.1:${COHAB_SERVER_PORT}:${COHAB_SERVER_PORT}
     volumes:
-      - ./src/main/resources:/app/src/main/resources:ro
+      - ./src/main/resources/certs:/app/src/main/resources/certs:ro
     depends_on:
       - cohab-db
       - kafka1

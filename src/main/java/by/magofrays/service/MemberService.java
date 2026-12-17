@@ -11,6 +11,7 @@ import by.magofrays.exception.BusinessException;
 import by.magofrays.mapper.MemberMapper;
 import by.magofrays.repository.MemberRepository;
 import by.magofrays.repository.PersonalInfoRepository;
+import by.magofrays.security.MemberPrincipal;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -19,7 +20,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
 
@@ -33,16 +33,33 @@ public class MemberService {
     private final PasswordEncoder passwordEncoder;
 
     @Transactional
-    public ReadMemberDto createMember(RegistrationRequest registrationRequest) {
+    public MemberPrincipal register(RegistrationRequest registrationRequest) {
         log.info("Creating new member");
         Member member = memberMapper.toEntity(registrationRequest);
         member.setPassword(passwordEncoder.encode(registrationRequest.password()));
         member.setSuperRole(SuperRole.USER);
         PersonalInfo personalInfo = memberMapper.mapPersonalInfo(registrationRequest);
-        personalInfo.setMember(member);
         member = memberRepository.save(member);
-        personalInfoRepository.save(personalInfo);
-        return memberMapper.toDto(member);
+        savePersonalInfo(member, personalInfo);
+        return new MemberPrincipal(member);
+    }
+
+    @Transactional
+    public MemberPrincipal getOrCreateGoogleMember(String subject, String email, String firstName, String lastName) {
+        var existing = memberRepository.findByGoogleSubject(subject);
+        if (existing.isPresent()) {
+            return new MemberPrincipal(existing.get());
+        }
+        int inserted = memberRepository.insertGoogleMember("google-" + UUID.randomUUID(), email, subject,
+                SuperRole.USER.ordinal());
+        var member = memberRepository.findByGoogleSubject(subject).orElseThrow();
+        if (inserted > 0) {
+            savePersonalInfo(member, PersonalInfo.builder()
+                    .firstname(firstName == null ? "" : firstName)
+                    .lastname(lastName == null ? "" : lastName)
+                    .build());
+        }
+        return new MemberPrincipal(member);
     }
 
     @Transactional
@@ -53,6 +70,7 @@ public class MemberService {
     }
 
 
+    @Transactional(readOnly = true)
     public boolean memberHasFamily(UUID memberID) {
         return !memberRepository
                 .findById(memberID)
@@ -62,23 +80,36 @@ public class MemberService {
                                 "Пользователь с id: " + memberID + " не существует."));
     }
 
-    public Optional<ReadMemberDto> findByUsername(String username) {
-        return memberRepository.findByUsername(username).map(memberMapper::toDto);
+    @Transactional(readOnly = true)
+    public ReadMemberDto getMember(UUID memberId) {
+        return memberMapper.toDto(requireMember(memberId));
     }
 
-    public Optional<>
-
     @Transactional
-    public ReadMemberDto updatePersonalInfo(UpdatePersonalInfoRequest personalInfoRequest) {
-        var member = memberRepository.findByUsername(personalInfoRequest.username())
-                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND,
-                                "Пользователь с id: " + personalInfoRequest.username() + " не существует.")
-        );
+    public ReadMemberDto updatePersonalInfo(UUID memberId, UpdatePersonalInfoRequest personalInfoRequest) {
+        var member = requireMember(memberId);
+        if (!member.getUsername().equals(personalInfoRequest.username())) {
+            throw new BusinessException(HttpStatus.FORBIDDEN, "Можно изменять только свой профиль");
+        }
         var personalInfo = member.getPersonalInfo();
+        if (personalInfo == null) {
+            personalInfo = new PersonalInfo();
+        }
         personalInfo.setBirthDate(personalInfoRequest.birthDate());
         personalInfo.setFirstname(personalInfoRequest.firstname());
         personalInfo.setLastname(personalInfoRequest.lastname());
-        personalInfoRepository.save(personalInfo);
+        savePersonalInfo(member, personalInfo);
         return memberMapper.toDto(member);
+    }
+
+    private Member requireMember(UUID memberId) {
+        return memberRepository.findById(memberId).orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND,
+                "Пользователь с id: " + memberId + " не существует."));
+    }
+
+    private void savePersonalInfo(Member member, PersonalInfo personalInfo) {
+        personalInfo.setMember(member);
+        personalInfoRepository.save(personalInfo);
+        member.setPersonalInfo(personalInfo);
     }
 }

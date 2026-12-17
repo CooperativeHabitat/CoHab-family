@@ -1,3 +1,7 @@
-gradle/**
-!gradle/wrapper/gradle-wrapper.jar
-!gradle/wrapper/gradle-wrapper.properties
+.git
+.gradle
+.idea
+build
+.env
+.env.*
+src/main/resources/certs

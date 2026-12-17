@@ -7,13 +7,14 @@ import by.magofrays.dto.response.AccessResponse;
 import by.magofrays.dto.response.ReadFamilyMemberDto;
 import by.magofrays.dto.response.RoleResponse;
 import by.magofrays.entity.Access;
+import by.magofrays.security.MemberPrincipal;
 import by.magofrays.service.RoleService;
 import by.magofrays.validation.UpdateGroup;
 import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
@@ -29,13 +30,12 @@ public class RoleController {
 
 
     @GetMapping("{familyId}")
-    @PreAuthorize("hasAuthority('USER') && hasPermission(#familyId, 'family', 'SHOW_ROLES')")
-    public ResponseEntity<List<RoleResponse>> getFamilyRoles(@PathVariable @NotNull UUID familyId) {
-        return ResponseEntity.ok(roleService.getFamilyRoles(familyId));
+    public ResponseEntity<List<RoleResponse>> getFamilyRoles(
+            @PathVariable @NotNull UUID familyId, @AuthenticationPrincipal MemberPrincipal principal) {
+        return ResponseEntity.ok(roleService.getFamilyRoles(familyId, principal.getId()));
     }
 
     @GetMapping("/accesses")
-    @PreAuthorize("hasAuthority('USER')")
     public ResponseEntity<List<AccessResponse>> getAccesses() {
         return ResponseEntity.ok(Stream.of(Access.values())
                 .map(access ->
@@ -46,38 +46,39 @@ public class RoleController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAuthority('USER') && hasPermission(#request.familyId, 'family', 'MANAGE_ROLE')")
-    public ResponseEntity<RoleResponse> createRole(@RequestBody @Validated CreateUpdateRoleRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(roleService.createRole(request));
+    public ResponseEntity<RoleResponse> createRole(
+            @RequestBody @Validated CreateUpdateRoleRequest request,
+            @AuthenticationPrincipal MemberPrincipal principal) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(roleService.createRole(request, principal.getId()));
     }
 
     @DeleteMapping
-    @PreAuthorize("hasAuthority('USER') && hasPermission(#request.familyId, 'family', 'MANAGE_ROLE')")
-    public ResponseEntity<?> deleteRole(@RequestBody @Validated DeleteRoleRequest request) {
-        roleService.deleteRole(request);
+    public ResponseEntity<Void> deleteRole(@RequestBody @Validated DeleteRoleRequest request,
+                                          @AuthenticationPrincipal MemberPrincipal principal) {
+        roleService.deleteRole(request, principal.getId());
         return ResponseEntity.noContent().build();
     }
 
     @PutMapping
-    @PreAuthorize("hasAuthority('USER') && hasPermission(#request.familyId, 'family', 'MANAGE_ROLE')")
     public ResponseEntity<RoleResponse> updateRole(
-            @RequestBody @Validated({UpdateGroup.class}) CreateUpdateRoleRequest request) {
-        return ResponseEntity.ok(roleService.updateRole(request));
+            @RequestBody @Validated({UpdateGroup.class}) CreateUpdateRoleRequest request,
+            @AuthenticationPrincipal MemberPrincipal principal) {
+        return ResponseEntity.ok(roleService.updateRole(request, principal.getId()));
     }
 
     @PostMapping("/attach")
-    @PreAuthorize("hasAuthority('USER') && hasPermission(#request.familyId, 'family', 'MANAGE_MEMBER_ROLES')")
     public ResponseEntity<ReadFamilyMemberDto> attachRole(
-            @RequestBody @Validated AttachRoleRequest request
+            @RequestBody @Validated AttachRoleRequest request,
+            @AuthenticationPrincipal MemberPrincipal principal
     ) {
-        return ResponseEntity.ok(roleService.attachRoleToMember(request));
+        return ResponseEntity.ok(roleService.attachRoleToMember(request, principal.getId()));
     }
 
     @PostMapping("/detach")
-    @PreAuthorize("hasAuthority('USER') && hasPermission(#request.familyId, 'family', 'MANAGE_MEMBER_ROLES')")
     public ResponseEntity<ReadFamilyMemberDto> detachRole(
-            @RequestBody @Validated AttachRoleRequest request
+            @RequestBody @Validated AttachRoleRequest request,
+            @AuthenticationPrincipal MemberPrincipal principal
     ) {
-        return ResponseEntity.ok(roleService.detachRoleFromMember(request));
+        return ResponseEntity.ok(roleService.detachRoleFromMember(request, principal.getId()));
     }
 }

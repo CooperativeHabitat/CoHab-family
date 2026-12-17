@@ -1,6 +1,13 @@
 spring:
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      acks: all
+      client-id: CoHab-backend
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JacksonJsonSerializer
+    template:
+      default-topic: ${kafka.topics.notification}
 
 
   threads:
@@ -62,13 +69,14 @@ kafka:
 
 redis:
   cache:
-    ttl: ${JWT_EXPIRES_AT:24h}
+    ttl: ${REDIS_CACHE_TTL:24h}
 
 security:
   jwt:
-    public-key: file:src/main/resources/certs/public.pem
-    private-key: file:src/main/resources/certs/private.pem
+    public-key: ${JWT_PUBLIC_KEY:file:src/main/resources/certs/public.pem}
+    private-key: ${JWT_PRIVATE_KEY:file:src/main/resources/certs/private.pem}
     expires-at: ${JWT_EXPIRES_AT:24h}
+    refresh-ttl: ${REFRESH_TOKEN_TTL:30d}
   cors:
     allowed-origins: ${ALLOWED_ORIGINS:http://localhost:5173}
     allowed-methods: ${ALLOWED_METHODS:GET,POST,PUT,DELETE,OPTIONS}
@@ -80,4 +88,7 @@ app:
   oauth2:
     trusted-issuers:
       google-issuer: https://accounts.google.com
-      vk-issuer: https://id.vk.ru
+      google-client-id: ${GOOGLE_CLIENT_ID:}
+      google-client-secret: ${GOOGLE_CLIENT_SECRET:}
+      google-redirect-uri: ${GOOGLE_REDIRECT_URI:}
+      google-token-uri: https://oauth2.googleapis.com/token

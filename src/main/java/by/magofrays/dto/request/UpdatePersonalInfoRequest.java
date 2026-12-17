@@ -13,7 +13,7 @@ public record UpdatePersonalInfoRequest(
         String firstname,
         @NotNull @NotBlank
         String lastname,
-        @NotNull @NotBlank
+        @NotNull
         LocalDate birthDate
 ) {
 }

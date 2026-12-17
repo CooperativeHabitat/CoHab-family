@@ -1,5 +1,13 @@
 databaseChangeLog:
-  - includeAll:
-      path: classpath:db/1.0
-  - includeAll:
-      path: classpath:db/2.0
+  # Базовые таблицы, внешние ключи и индекс задач.
+  - include:
+      file: db/1.0/01-create-table.sql
+  # Перевод списка разрешений ролей в строковый массив.
+  - include:
+      file: db/2.0/02-update-role.sql
+  # Приглашения, глобальные разрешения и индекс актуальных задач.
+  - include:
+      file: db/3.0/03-complete-upgrade.sql
+  # Сессии для обновления access-токенов CoHab.
+  - include:
+      file: db/4.0/04-create-refresh-sessions.sql

@@ -1,29 +1,15 @@
-FROM eclipse-temurin:25-jdk AS build
+FROM --platform=$BUILDPLATFORM eclipse-temurin:25-jdk AS build
 WORKDIR /app
-COPY gradlew .
+COPY gradlew build.gradle settings.gradle ./
 COPY gradle ./gradle
-COPY build.gradle .
-COPY settings.gradle .
+COPY src/main ./src/main
 
-RUN chmod +x gradlew
-
-RUN --mount=type=cache,target=/home/gradle/.gradle/caches \
-    ./gradlew dependencies --no-daemon
-
-COPY ./src ./src
-
-RUN --mount=type=cache,target=/home/gradle/.gradle/caches \
-    ./gradlew clean build -x test --no-daemon
+RUN --mount=type=cache,target=/root/.gradle \
+    ./gradlew --no-daemon bootJar
 
 FROM eclipse-temurin:25-jre-alpine
 WORKDIR /app
-
-COPY --from=build /app/src/main/resources/certs /app/src/main/resources/certs
-COPY --from=build /app/build/libs/*.jar app.jar
-RUN addgroup -S cohab && adduser -S cohab-family -G cohab && \
-    chown -R cohab-family:cohab /app/src && \
-    chmod 755 /app/src
-
-USER cohab
-
-ENTRYPOINT ["java","-jar","app.jar"]
+RUN addgroup -S -g 10001 cohab && adduser -S -u 10001 -G cohab cohab
+COPY --from=build /app/build/libs/app.jar /app/app.jar
+USER 10001:10001
+ENTRYPOINT ["java", "-jar", "/app/app.jar"]

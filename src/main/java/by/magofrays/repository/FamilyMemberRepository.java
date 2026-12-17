@@ -21,5 +21,7 @@ public interface FamilyMemberRepository extends JpaRepository<FamilyMember, UUID
 
     Optional<FamilyMember> findByMember_IdAndFamily_Id(UUID memberId, UUID familyId);
 
+    Optional<FamilyMember> findByIdAndFamily_Id(UUID id, UUID familyId);
+
     List<FamilyMember> findByFamily_Id(UUID familyId);
 }

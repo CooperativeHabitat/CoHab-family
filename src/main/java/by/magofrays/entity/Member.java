@@ -22,16 +22,22 @@ public class Member {
 
     private String email;
 
+    private String googleSubject;
+
     @OneToOne(mappedBy = "member", cascade = CascadeType.ALL, orphanRemoval = true)
     private PersonalInfo personalInfo;
 
     private String password;
 
+    @Enumerated(EnumType.ORDINAL)
+    private SuperRole superRole;
+
     @OneToMany(mappedBy = "member")
     @Builder.Default
     private List<FamilyMember> familyMembers = new ArrayList<>();
 
-    @ManyToMany(cascade = {CascadeType.PERSIST, CascadeType.MERGE})
+    @Builder.Default
+    @ManyToMany
     @JoinTable(
             name = "global_authorities_mapping",
             joinColumns = @JoinColumn(name = "member_id"),

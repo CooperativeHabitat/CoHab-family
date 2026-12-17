@@ -5,9 +5,9 @@ import by.magofrays.dto.response.ReadMemberDto;
 import by.magofrays.dto.request.RegistrationRequest;
 import by.magofrays.dto.response.SmallFamilyMemberDto;
 import by.magofrays.entity.FamilyMember;
+import by.magofrays.entity.GlobalAuthority;
 import by.magofrays.entity.Member;
 import by.magofrays.entity.PersonalInfo;
-import by.magofrays.security.MemberPrincipal;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.springframework.stereotype.Component;
@@ -26,10 +26,19 @@ public abstract class MemberMapper {
     @Mapping(target = "personalInfo", source = "personalInfo")
     public abstract ReadMemberDto toDto(Member member);
 
-    @Mapping(target = "personalInfo", ignore = true)
-    public abstract ReadMemberDto memberDto(MemberPrincipal principal);
+    protected String authorityName(GlobalAuthority authority) {
+        return authority.getName();
+    }
 
     @Mapping(target = "password", ignore = true)
+    @Mapping(target = "id", ignore = true)
+    @Mapping(target = "personalInfo", ignore = true)
+    @Mapping(target = "familyMembers", ignore = true)
+    @Mapping(target = "createdFamilies", ignore = true)
+    @Mapping(target = "googleSubject", ignore = true)
+    @Mapping(target = "email", ignore = true)
+    @Mapping(target = "superRole", ignore = true)
+    @Mapping(target = "globalAuthorities", ignore = true)
     public abstract Member toEntity(RegistrationRequest registrationRequest);
 
     public PersonalInfo mapPersonalInfo(RegistrationRequest registrationRequest) {

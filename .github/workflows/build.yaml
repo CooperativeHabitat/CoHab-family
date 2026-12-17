@@ -1,100 +1,93 @@
-name: Build and Push Multi-Arch (Native)
+name: Test, publish and deploy
 
 on:
   push:
-    branches: [ main ]
-    tags: [ 'v[0-9]+.[0-9]+.[0-9]+' ]
+  pull_request:
+  workflow_dispatch:
 
-env:
-  REGISTRY: ghcr.io
-  IMAGE_NAME: ${{ github.repository }}
+permissions:
+  contents: read
 
 jobs:
-  metadata:
+  test:
+    name: Integration tests
     runs-on: ubuntu-latest
-    outputs:
-      tags: ${{ steps.meta.outputs.tags }}
-      labels: ${{ steps.meta.outputs.labels }}
-      image: ${{ steps.image.outputs.name }}
+    timeout-minutes: 20
     steps:
-      - name: Normalize image name
-        id: image
-        run: echo "name=${REGISTRY}/$(echo '${{ env.IMAGE_NAME }}' | tr '[:upper:]' '[:lower:]')" >> $GITHUB_OUTPUT
-      - name: Extract metadata
-        id: meta
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Run JUnit and build the executable JAR
+        run: ./gradlew --no-daemon check bootJar
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: |
+            build/test-results/test/
+            build/reports/tests/test/
+          if-no-files-found: warn
+
+  publish:
+    name: Publish image to GHCR
+    needs: test
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.metadata.outputs.image }}@${{ steps.build.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set image name
+        id: metadata
+        run: echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+      - name: Generate image tags
+        id: tags
         uses: docker/metadata-action@v5
         with:
-          images: ${{ steps.image.outputs.name }}
+          images: ${{ steps.metadata.outputs.image }}
           tags: |
-            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/') }}
+            type=raw,value=main,enable=${{ github.ref == 'refs/heads/main' }}
+            type=sha,prefix=main-,enable=${{ github.ref == 'refs/heads/main' }}
             type=semver,pattern={{version}}
-            type=raw,value=main,enable=${{ github.ref_name == 'main' }}
-            type=sha,prefix=main-,enable=${{ github.ref_name == 'main' }}
-
-  build-amd64:
-    needs: metadata
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
-    steps:
-      - uses: actions/checkout@v4
-      - name: Log in to Container Registry
-        uses: docker/login-action@v3
+            type=ref,event=tag
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
         with:
-          registry: ${{ env.REGISTRY }}
+          registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Build and push amd64
-        uses: docker/build-push-action@v5
+      - name: Build and publish amd64 and arm64
+        id: build
+        uses: docker/build-push-action@v6
         with:
           context: .
+          platforms: linux/amd64,linux/arm64
           push: true
-          platforms: linux/amd64
-          tags: ${{ needs.metadata.outputs.image }}:amd64
-          labels: ${{ needs.metadata.outputs.labels }}
+          tags: ${{ steps.tags.outputs.tags }}
+          labels: ${{ steps.tags.outputs.labels }}
 
-  build-arm64:
-    needs: metadata
-    runs-on: ubuntu-24.04-arm
-    permissions:
-      contents: read
-      packages: write
+  deploy:
+    name: Deploy production
+    needs: publish
+    if: vars.DEPLOY_COMMAND != ''
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 15
+    concurrency:
+      group: cohab-production
     steps:
       - uses: actions/checkout@v4
-      - name: Log in to Container Registry
-        uses: docker/login-action@v3
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Build and push arm64
-        uses: docker/build-push-action@v5
-        with:
-          context: .
-          push: true
-          platforms: linux/arm64
-          tags: ${{ needs.metadata.outputs.image }}:arm64
-          labels: ${{ needs.metadata.outputs.labels }}
-
-  merge-manifest:
-    needs: [metadata, build-amd64, build-arm64]
-    runs-on: ubuntu-latest
-    permissions:
-      packages: write
-    steps:
-      - name: Log in to Container Registry
-        uses: docker/login-action@v3
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Create and push multi-arch manifest
-        run: |
-          TAGS="${{ needs.metadata.outputs.tags }}"
-          for TAG in $(echo "$TAGS" | tr ',' '\n'); do
-            docker manifest create $TAG \
-              --amend ${{ needs.metadata.outputs.image }}:amd64 \
-              --amend ${{ needs.metadata.outputs.image }}:arm64
-            docker manifest push $TAG
-          done
+      - name: Run deployment command
+        env:
+          COHAB_IMAGE: ${{ needs.publish.outputs.image }}
+          DEPLOY_COMMAND: ${{ vars.DEPLOY_COMMAND }}
+        run: bash -eu -o pipefail -c "$DEPLOY_COMMAND"

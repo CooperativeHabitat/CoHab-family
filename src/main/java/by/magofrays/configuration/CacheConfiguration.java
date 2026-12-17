@@ -1,6 +1,7 @@
 package by.magofrays.configuration;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.convert.DurationStyle;
 import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -12,14 +13,14 @@ import org.springframework.data.redis.serializer.RedisSerializationContext;
 import org.springframework.data.redis.serializer.StringRedisSerializer;
 import tools.jackson.databind.ObjectMapper;
 
-import java.time.Duration;
+import java.time.temporal.ChronoUnit;
 
 @Configuration
 @EnableCaching
 public class CacheConfiguration {
 
     @Value("${redis.cache.ttl}")
-    private Duration ttl;
+    private String ttl;
 
     @Bean
     public RedisCacheManager cacheManager(RedisConnectionFactory cf) {
@@ -37,11 +38,12 @@ public class CacheConfiguration {
                         RedisSerializationContext.SerializationPair
                                 .fromSerializer(new StringRedisSerializer())
                 )
-                .entryTtl(ttl)
+                .entryTtl(DurationStyle.detectAndParse(ttl, ChronoUnit.SECONDS))
                 .disableCachingNullValues();
 
         return RedisCacheManager.builder(cf)
                 .cacheDefaults(cfg)
+                .transactionAware()
                 .build();
     }
 }

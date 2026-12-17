@@ -1,6 +1,5 @@
 package by.magofrays.dto.response;
 
-import by.magofrays.entity.Authority;
 import by.magofrays.entity.SuperRole;
 import lombok.Builder;
 
@@ -13,6 +12,7 @@ public record ReadMemberDto(
         String username,
         String email,
         PersonalInfoDto personalInfo,
-        List<GlobalAuthority> pr
+        SuperRole superRole,
+        List<String> globalAuthorities
 ) {
 }

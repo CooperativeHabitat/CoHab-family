@@ -10,16 +10,17 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface TaskRepository extends JpaRepository<Task, UUID> {
-    List<Task> getTasksByIssuedToId(UUID issuedToId);
+    List<Task> findByIssuedTo_Member_Id(UUID memberId);
 
     List<Task> getTasksByCreatedBy_Family_Id(UUID familyId);
 
-    Optional<Task> getTaskByCreatedBy_Member_IdAndId(UUID memberId, UUID taskId);
+    Optional<Task> findByIdAndCreatedBy_Family_Id(UUID taskId, UUID familyId);
 
     @Query("""
-    SELECT COUNT(t) > 0 
-    FROM Task t 
-    WHERE t.id = :taskId AND t.createdBy.id = :memberId
-    """)
-    Boolean isCreatedBy(@Param("memberId") UUID memberId, @Param("taskId") UUID taskId);
+            select t from Task t
+            where t.createdBy.family.id = :familyId and t.isChecked is not true
+            order by t.dueDate asc, t.id asc
+            """)
+    List<Task> findActiveFamilyTasks(@Param("familyId") UUID familyId);
+
 }

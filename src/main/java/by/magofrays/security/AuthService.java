@@ -6,6 +6,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
@@ -14,13 +15,11 @@ public class AuthService implements UserDetailsService {
     private final MemberRepository memberRepository;
 
     @Override
+    @Transactional(readOnly = true)
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
-        return memberRepository.findByUsername(username).map(member -> MemberPrincipal.builder()
-                .id(member.getId())
-                .username(member.getUsername())
-                .password(member.getPassword())
-                .superRole(member.getSuperRole())
-                .build()
-        ).orElseThrow(() -> new UsernameNotFoundException("User not found: " + username));
+        return memberRepository.findByUsername(username)
+                .filter(member -> member.getPassword() != null)
+                .map(MemberPrincipal::new)
+                .orElseThrow(() -> new UsernameNotFoundException("User not found: " + username));
     }
 }

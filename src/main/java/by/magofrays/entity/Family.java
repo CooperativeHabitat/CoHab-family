@@ -32,7 +32,8 @@ public class Family {
     private Member createdBy;
 
     @OneToMany(mappedBy = "family")
-    private List<Role> roles;
+    @Builder.Default
+    private List<Role> roles = new ArrayList<>();
 
     public void addMember(FamilyMember familyMember) {
         familyMember.setAddedAt(LocalDateTime.now());

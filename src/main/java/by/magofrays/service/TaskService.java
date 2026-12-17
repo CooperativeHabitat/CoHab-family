@@ -4,6 +4,8 @@ import by.magofrays.dto.request.CreateUpdateTaskRequest;
 import by.magofrays.dto.request.DeleteTaskRequest;
 import by.magofrays.dto.request.MarkCheckTaskRequest;
 import by.magofrays.dto.response.ReadTaskDto;
+import by.magofrays.entity.Access;
+import by.magofrays.entity.FamilyMember;
 import by.magofrays.entity.Task;
 import by.magofrays.exception.BusinessException;
 import by.magofrays.mapper.TaskMapper;
@@ -28,29 +30,22 @@ public class TaskService {
     private final FamilyMemberRepository familyMemberRepository;
     private final TaskMapper taskMapper;
     private final NotificationService notificationService;
+    private final AccessService accessService;
 
+    @Transactional(readOnly = true)
     public List<ReadTaskDto> getTasksByIssuedToId(UUID id) {
-        return taskRepository.getTasksByIssuedToId(id).stream().map(taskMapper::toDto).toList();
+        return taskRepository.findByIssuedTo_Member_Id(id).stream().map(taskMapper::toDto).toList();
     }
 
+    @Transactional
     public ReadTaskDto createTask(CreateUpdateTaskRequest taskDto, UUID memberId) {
         log.debug("Member: {} trying to create task", memberId);
-        var createdBy = familyMemberRepository.findByMember_IdAndFamily_Id(memberId, taskDto.familyId())
-                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND,
-                        "Пользователь с id: " + memberId + " не состоит в семье: " + taskDto.familyId()));
+        var createdBy = accessService.requireAccess(taskDto.familyId(), memberId, Access.CREATE_TASK);
 
         var task = taskMapper.toEntity(taskDto);
         if (taskDto.issuedTo() != null) {
-            var issuedTo = createdBy
-                    .getFamily()
-                    .getMembers()
-                    .stream()
-                    .filter(member ->
-                            member.getId().equals(taskDto.issuedTo()))
-                    .findFirst()
-                    .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND,
-                            "Пользователь с id: " + taskDto.issuedTo() + " не состоит в семье: " + taskDto.familyId()));
-            task.setIssuedTo(issuedTo);
+            accessService.requireAccess(createdBy, Access.ASSIGN_TASK);
+            task.setIssuedTo(requireAssignee(taskDto.issuedTo(), taskDto.familyId()));
         } else {
             task.setIssuedTo(createdBy);
         }
@@ -61,7 +56,7 @@ public class TaskService {
         task = taskRepository.save(task);
         log.info("Member: {} created task", createdBy.getId());
         notificationService.sendNotificationFamily("create-task",
-                "%s создал задачу",
+                "%s создал задачу".formatted(createdBy.getMember().getUsername()),
                 getClass().getName(),
                 createdBy.getFamily(),
                 createdBy.getMember().getId());
@@ -72,8 +67,7 @@ public class TaskService {
         return taskMapper.toDto(task);
     }
 
-    @Transactional
-    private Task getTask(UUID taskId){
+    private Task getTask(UUID taskId) {
         return taskRepository.findById(taskId)
                 .orElseThrow(() -> {
                     log.debug("Task: {} to update does not exist", taskId);
@@ -84,7 +78,13 @@ public class TaskService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public ReadTaskDto updateTask(CreateUpdateTaskRequest taskDto, UUID memberId) {
         log.debug("Member: {} trying to update task: {}", memberId, taskDto.taskId());
-        var task = getTask(taskDto.taskId());
+        var family = accessService.requireFamily(taskDto.familyId());
+        var familyMember = accessService.requireMembership(family, memberId);
+        var task = requireTaskForChange(taskDto.taskId(), familyMember, Access.UPDATE_TASK);
+        if (taskDto.issuedTo() != null) {
+            accessService.requireAccess(familyMember, Access.ASSIGN_TASK);
+            task.setIssuedTo(requireAssignee(taskDto.issuedTo(), family.getId()));
+        }
         if (taskDto.taskName() != null) {
             task.setTaskName(taskDto.taskName());
         }
@@ -94,18 +94,8 @@ public class TaskService {
         if (taskDto.dueDate() != null) {
             task.setDueDate(taskDto.dueDate());
         }
-        if (taskDto.issuedTo() != null) {
-            task.setIssuedTo(familyMemberRepository
-                    .findById(taskDto.issuedTo())
-                    .orElseThrow(() -> {
-                        log.debug("Member: {} for issuedTo does not exist", taskDto.issuedTo());
-                        return new BusinessException(HttpStatus.NOT_FOUND, "Пользователь с id: " + taskDto.issuedTo() + " не существует!");
-                    }));
-        }
         log.info("Member: {} updating task: {}", memberId, taskDto.taskId());
         task = taskRepository.save(task);
-        var familyMember = familyMemberRepository.findByMember_IdAndFamily_Id(memberId, taskDto.familyId())
-                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Пользователь с id: " + memberId + " не состоит в семье " + taskDto.familyId()));
         notificationService.sendNotificationFamily("update-task",
                 "%s обновил задачу".formatted(familyMember.getMember().getUsername()),
                 this.getClass().getName(),
@@ -128,6 +118,10 @@ public class TaskService {
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void markOrCheckTask(MarkCheckTaskRequest markTaskDto, UUID memberId) {
+        if (markTaskDto.taskMarked() == null && markTaskDto.taskChecked() == null) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST,
+                    "В запросе должна быть отметка проверки либо отметка выполненности!");
+        }
         var task = getTask(markTaskDto.taskId());
         String result = "";
         boolean isMarked = false;
@@ -194,13 +188,17 @@ public class TaskService {
                 .toList();
     }
 
+    @Transactional(readOnly = true)
+    public List<ReadTaskDto> getActiveFamilyTasks(UUID familyId, UUID memberId) {
+        accessService.requireAccess(familyId, memberId, Access.SHOW_TASKS);
+        return taskRepository.findActiveFamilyTasks(familyId).stream().map(taskMapper::toDto).toList();
+    }
+
+    @Transactional
     public void deleteTask(DeleteTaskRequest taskDto, UUID memberId) {
-        var task = taskRepository.findById(taskDto.taskId()).orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND,
-                "Задачи с id: " + taskDto.taskId() + " не существует!"));
-        var familyMember = familyMemberRepository.findByMember_IdAndFamily_Id(memberId, taskDto.familyId())
-                .orElseThrow(
-                        () -> new BusinessException(HttpStatus.NOT_FOUND,
-                                "Пользователь с id: " + memberId + " не состоит в семье, либо семьи с id: " + taskDto.familyId() + "не существует!"));
+        var family = accessService.requireFamily(taskDto.familyId());
+        var familyMember = accessService.requireMembership(family, memberId);
+        var task = requireTaskForChange(taskDto.taskId(), familyMember, Access.DELETE_TASK);
         log.debug("Trying to delete task with id {}", taskDto.taskId());
         taskRepository.delete(task);
         notificationService.sendNotificationFamily("delete-task",
@@ -211,5 +209,22 @@ public class TaskService {
                 familyMember.getMember().getId()
         );
         log.info("Task with id {} was deleted", taskDto.taskId());
+    }
+
+    private FamilyMember requireAssignee(UUID familyMemberId, UUID familyId) {
+        return familyMemberRepository.findByIdAndFamily_Id(familyMemberId, familyId)
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND,
+                        "Участника с id " + familyMemberId + " нет в семье " + familyId));
+    }
+
+    private Task requireTaskForChange(UUID taskId, FamilyMember actor, Access permission) {
+        UUID familyId = actor.getFamily().getId();
+        var task = taskRepository.findByIdAndCreatedBy_Family_Id(taskId, familyId);
+        boolean author = task.filter(item -> item.getCreatedBy().getId().equals(actor.getId())).isPresent();
+        if (!author) {
+            accessService.requireAccess(actor, permission);
+        }
+        return task.orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND,
+                "Задачи с id " + taskId + " нет в семье " + familyId));
     }
 }

@@ -1,4 +1,4 @@
 package by.magofrays.validation;
 
-public interface UpdateGroup {
+public interface UpdateGroup extends jakarta.validation.groups.Default {
 }
