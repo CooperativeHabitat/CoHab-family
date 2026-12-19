@@ -144,7 +144,28 @@ public class FamilyService {
         notificationService.sendNotificationFamily(new NotificationMessage.Content("leave-family",
                 "%s вышел из семьи".formatted(membership.getMember().getUsername()), getClass().getSimpleName()),
                 family, memberId);
-        accessService.evictAccesses(familyId, memberId);
+        deleteMembership(familyId, membership);
+    }
+
+    @Transactional
+    public void removeMember(UUID familyId, UUID membershipId, UUID ownerId) {
+        var family = requireFamilyForUpdate(familyId);
+        if (!family.getCreatedBy().getId().equals(ownerId)) {
+            throw new BusinessException(HttpStatus.FORBIDDEN, "Исключить участника может только владелец семьи");
+        }
+        var membership = familyMemberRepository.findFamilyMembership(membershipId, familyId)
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Членство в семье не найдено"));
+        var member = membership.getMember();
+        if (member.getId().equals(ownerId)) {
+            throw new BusinessException(HttpStatus.CONFLICT, "Владельца нельзя исключить из семьи");
+        }
+        notificationService.sendNotificationFamily(new NotificationMessage.Content("remove-family-member",
+                "%s исключён из семьи".formatted(member.getUsername()), getClass().getSimpleName()), family, null);
+        deleteMembership(familyId, membership);
+    }
+
+    private void deleteMembership(UUID familyId, FamilyMember membership) {
+        accessService.evictAccesses(familyId, membership.getMember().getId());
         familyMemberRepository.deleteMembership(membership.getId());
     }
 
