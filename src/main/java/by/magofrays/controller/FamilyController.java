@@ -90,6 +90,19 @@ public class FamilyController {
         return ResponseEntity.noContent().build();
     }
 
+    @DeleteMapping("/{familyId}/members/{membershipId}")
+    @Operation(summary = "Исключить участника семьи",
+            description = "Доступно владельцу семьи. membershipId — идентификатор членства из списка участников.")
+    @ApiResponse(responseCode = "204", description = "Участник исключён")
+    @ApiResponse(responseCode = "403", description = "Требуются права владельца")
+    @ApiResponse(responseCode = "404", description = "Семья или членство не найдены")
+    @ApiResponse(responseCode = "409", description = "Владельца нельзя исключить")
+    public ResponseEntity<Void> removeMember(@PathVariable UUID familyId, @PathVariable UUID membershipId,
+            @AuthenticationPrincipal MemberPrincipal principal) {
+        familyService.removeMember(familyId, membershipId, principal.getId());
+        return ResponseEntity.noContent().build();
+    }
+
     @DeleteMapping("/{familyId}")
     @Operation(summary = "Удалить семью",
             description = "Владелец удаляет семью вместе с её задачами, ролями, участниками семьи и приглашением.")

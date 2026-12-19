@@ -137,7 +137,7 @@ public class AccessValidatorService {
 
     private void requireFamilyOwner(UUID familyId, UUID memberId) {
         if (!ownerId(familyId).equals(memberId)) {
-            throw new BusinessException(HttpStatus.FORBIDDEN, "Удалить семью может только её владелец");
+            throw new BusinessException(HttpStatus.FORBIDDEN, "Действие доступно только владельцу семьи");
         }
     }
 

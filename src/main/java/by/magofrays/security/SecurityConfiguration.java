@@ -86,7 +86,7 @@ public class SecurityConfiguration {
                             .access(access.bodyAccess(Access.RENAME_FAMILY))
                         .requestMatchers(DELETE, "/api/v1/family/{familyId}/members/me")
                             .access(access.familyMembership())
-                        .requestMatchers(DELETE, "/api/v1/family/{familyId}")
+                        .requestMatchers(DELETE, "/api/v1/family/{familyId}", "/api/v1/family/{familyId}/members/{membershipId}")
                             .access(access.familyOwner())
                         .requestMatchers(GET, "/api/v1/role/{familyId}")
                             .access(access.familyAccess(Access.SHOW_ROLES))
