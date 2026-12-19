@@ -1,11 +1,11 @@
 package by.magofrays.repository;
 
 import by.magofrays.entity.Role;
+import by.magofrays.repository.projection.RoleSummary;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
-import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -24,11 +24,13 @@ public interface RoleRepository extends JpaRepository<Role, UUID> {
             """)
     Optional<Role> findFamilyRole(UUID id, UUID familyId);
 
-    @Query("select r from Role r left join fetch r.familyMembers where r.family.id = :familyId")
-    List<Role> findFamilyRoles(UUID familyId);
-
-    @Query("select r from Role r left join fetch r.familyMembers where r.id in :roleIds")
-    List<Role> fetchMemberships(Collection<UUID> roleIds);
+    @Query("""
+            select new by.magofrays.repository.projection.RoleSummary(
+                r.id, r.name, r.value, r.accessList, size(r.familyMembers)
+            )
+            from Role r where r.family.id = :familyId
+            """)
+    List<RoleSummary> findFamilyRoleSummaries(UUID familyId);
 
     @Query("""
             select fm.member.id from Role r join r.familyMembers fm

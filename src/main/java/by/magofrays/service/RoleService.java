@@ -11,6 +11,7 @@ import by.magofrays.entity.Access;
 import by.magofrays.entity.Family;
 import by.magofrays.entity.Role;
 import by.magofrays.exception.BusinessException;
+import by.magofrays.mapper.MemberMapper;
 import by.magofrays.mapper.RoleMapper;
 import by.magofrays.repository.FamilyMemberRepository;
 import by.magofrays.repository.RoleRepository;
@@ -36,7 +37,7 @@ public class RoleService {
     private final FamilyProperties familyProperties;
     private final AccessService accessService;
     private final FamilyMemberRepository familyMemberRepository;
-    private final FamilyMembershipReader membershipReader;
+    private final MemberMapper memberMapper;
 
     @Transactional
     public List<Role> createBaseRoles(Family family) {
@@ -96,7 +97,7 @@ public class RoleService {
                 null
         );
         log.info("Created role {} for family {}", request.roleName(), request.familyId());
-        return roleMapper.toDto(entity);
+        return roleMapper.toDto(entity, 0);
     }
 
     @Transactional
@@ -109,15 +110,16 @@ public class RoleService {
         entity.setAccessList(request.accesses().stream().map(Enum::name).toList());
         entity.setValue(request.value());
         entity = roleRepository.save(entity);
-        refreshRoleAccesses(entity.getFamily().getId(), memberIds(entity));
+        var affected = memberIds(entity);
+        refreshRoleAccesses(entity.getFamily().getId(), affected);
         log.info("Role {} was updated", request.roleId());
-        return roleMapper.toDto(entity);
+        return roleMapper.toDto(entity, affected.size());
     }
 
     @Transactional(readOnly = true)
     public List<RoleResponse> getFamilyRoles(UUID familyId) {
         log.info("Sending roles in family {}", familyId);
-        return roleRepository.findFamilyRoles(familyId).stream().map(roleMapper::toDto).toList();
+        return roleRepository.findFamilyRoleSummaries(familyId).stream().map(roleMapper::toDto).toList();
     }
 
     @Transactional
@@ -148,7 +150,7 @@ public class RoleService {
                 familyMemberEntity.getFamily(),
                 null
         );
-        return membershipReader.toDto(familyMemberEntity);
+        return memberMapper.toMembershipDto(familyMemberRepository.findMembershipRows(familyMemberEntity.getId()));
     }
 
     @Transactional
@@ -178,7 +180,7 @@ public class RoleService {
                 familyMemberEntity.getFamily(),
                 null
         );
-        return membershipReader.toDto(familyMemberEntity);
+        return memberMapper.toMembershipDto(familyMemberRepository.findMembershipRows(familyMemberEntity.getId()));
     }
 
     @Transactional

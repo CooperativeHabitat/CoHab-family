@@ -24,6 +24,7 @@ spring:
     password: ${COHAB_DB_PASSWORD:labubu}
 
   jpa:
+    open-in-view: false
     hibernate:
       ddl-auto: validate
     show-sql: ${SHOW_SQL:true}

@@ -11,6 +11,7 @@ import by.magofrays.entity.FamilyMember;
 import by.magofrays.entity.Invitation;
 import by.magofrays.entity.Member;
 import by.magofrays.exception.BusinessException;
+import by.magofrays.mapper.MemberMapper;
 import by.magofrays.security.GlobalAuthorities;
 import by.magofrays.repository.FamilyMemberRepository;
 import by.magofrays.repository.FamilyRepository;
@@ -31,7 +32,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class FamilyService {
     private final FamilyRepository familyRepository;
-    private final FamilyMembershipReader membershipReader;
+    private final MemberMapper memberMapper;
     private final UserProperties userProperties;
     private final FamilyProperties familyProperties;
     private final MemberRepository memberRepository;
@@ -44,7 +45,7 @@ public class FamilyService {
 
     @Transactional(readOnly = true)
     public List<ReadFamilyMemberDto> getFamilyMembers(UUID familyId) {
-        return membershipReader.toDtos(familyMemberRepository.findFamilyMemberships(familyId));
+        return memberMapper.toMembershipDtos(familyMemberRepository.findFamilyMemberships(familyId));
     }
 
     @Transactional
@@ -88,7 +89,7 @@ public class FamilyService {
         notificationService.sendNotificationFamily(new NotificationMessage.Content("invite-member",
                 "%s вступил в семью по коду-приглашению".formatted(member.getUsername()),
                 getClass().getSimpleName()), family, memberId);
-        return membershipReader.toDto(familyMember);
+        return memberMapper.toMembershipDto(familyMemberRepository.findMembershipRows(familyMember.getId()));
     }
 
     @Transactional
@@ -108,7 +109,7 @@ public class FamilyService {
         accessService.updateAccesses(family.getId(), memberId);
         notificationService.sendNotificationFamily(new NotificationMessage.Content("create-family", "Семья была создана",
                 getClass().getSimpleName()), family, null);
-        return membershipReader.toDto(ownerFamilyMember);
+        return memberMapper.toMembershipDto(familyMemberRepository.findMembershipRows(ownerFamilyMember.getId()));
     }
 
     @Transactional
@@ -119,7 +120,7 @@ public class FamilyService {
             ensureNameAvailable(request.familyName(), family.getCreatedBy().getId());
             family.setFamilyName(request.familyName());
         }
-        return membershipReader.toDto(familyMember);
+        return memberMapper.toMembershipDto(familyMemberRepository.findMembershipRows(familyMember.getId()));
     }
 
     @Transactional

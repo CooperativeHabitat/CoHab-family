@@ -168,7 +168,11 @@ final class CoHabApiTestHelper {
     }
 
     ReadTaskDto createTask(String token, UUID familyId, String name) {
-        return authorize(client.post().uri("/api/v1/task/create"), token).body(task(familyId, name)).exchange()
+        return createTask(token, task(familyId, name));
+    }
+
+    ReadTaskDto createTask(String token, CreateUpdateTaskRequest request) {
+        return authorize(client.post().uri("/api/v1/task/create"), token).body(request).exchange()
                 .expectStatus().isCreated().expectBody(ReadTaskDto.class).returnResult().getResponseBody();
     }
 
@@ -227,8 +231,14 @@ final class CoHabApiTestHelper {
                 .returnResult().getResponseBody();
     }
 
-    void attachRole(String token, AttachRoleRequest request) {
-        authorize(client.post().uri("/api/v1/role/attach"), token).body(request).exchange().expectStatus().isOk();
+    ReadFamilyMemberDto attachRole(String token, AttachRoleRequest request) {
+        return authorize(client.post().uri("/api/v1/role/attach"), token).body(request).exchange()
+                .expectStatus().isOk().expectBody(ReadFamilyMemberDto.class).returnResult().getResponseBody();
+    }
+
+    ReadFamilyMemberDto detachRole(String token, AttachRoleRequest request) {
+        return authorize(client.post().uri("/api/v1/role/detach"), token).body(request).exchange()
+                .expectStatus().isOk().expectBody(ReadFamilyMemberDto.class).returnResult().getResponseBody();
     }
 
     void updateRole(String token, CreateUpdateRoleRequest request) {

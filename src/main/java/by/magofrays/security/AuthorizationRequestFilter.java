@@ -24,7 +24,7 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 
-final class AuthorizationRequestFilter extends OncePerRequestFilter {
+public final class AuthorizationRequestFilter extends OncePerRequestFilter {
     private final HandlerExceptionResolver exceptions;
 
     AuthorizationRequestFilter(HandlerExceptionResolver exceptions) {
@@ -42,7 +42,7 @@ final class AuthorizationRequestFilter extends OncePerRequestFilter {
         }
     }
 
-    static JsonNode json(HttpServletRequest request, JsonMapper mapper) {
+    public static JsonNode json(HttpServletRequest request, JsonMapper mapper) {
         var wrapped = WebUtils.getNativeRequest(request, AuthorizationRequest.class);
         if (wrapped == null) {
             throw new IllegalStateException("Отсутствует обёртка запроса авторизации");

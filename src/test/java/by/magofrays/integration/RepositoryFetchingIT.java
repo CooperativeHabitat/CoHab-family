@@ -2,10 +2,15 @@ package by.magofrays.integration;
 
 import by.magofrays.dto.response.ReadTaskDto;
 import by.magofrays.dto.response.RoleResponse;
+import by.magofrays.mapper.MemberMapper;
+import by.magofrays.mapper.TaskMapper;
+import by.magofrays.repository.MemberRepository;
+import by.magofrays.repository.TaskRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import static by.magofrays.integration.CoHabTestDataFactory.invitation;
+import static by.magofrays.integration.CoHabTestDataFactory.task;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class RepositoryFetchingIT extends AbstractIntegrationTest {
@@ -13,9 +18,17 @@ class RepositoryFetchingIT extends AbstractIntegrationTest {
     private CoHabApiTestHelper api;
     @Autowired
     private CoHabDatabaseTestHelper database;
+    @Autowired
+    private MemberRepository members;
+    @Autowired
+    private MemberMapper memberMapper;
+    @Autowired
+    private TaskRepository tasks;
+    @Autowired
+    private TaskMapper taskMapper;
 
     @Test
-    void shouldFetchAllMembershipsAndCountsInFourQueries() {
+    void shouldFetchAllMembershipsAndCountsInTwoQueries() {
         var member = api.register("member").getToken();
         var firstOwner = api.register("first-owner").getToken();
         var secondOwner = api.register("second-owner").getToken();
@@ -31,11 +44,11 @@ class RepositoryFetchingIT extends AbstractIntegrationTest {
             assertThat(membership.getRoles()).singleElement().satisfies(role ->
                     assertThat(role.getMemberCount()).isEqualTo(2));
         });
-        assertThat(measured.statements()).isEqualTo(4);
+        assertThat(measured.statements()).isEqualTo(2);
     }
 
     @Test
-    void shouldFetchFamilyMembersWithProfilesAndRolesInABoundedNumberOfQueries() {
+    void shouldFetchFamilyMembersWithProfilesAndRolesInThreeQueries() {
         var owner = api.register("owner").getToken();
         var first = api.register("first").getToken();
         var second = api.register("second").getToken();
@@ -50,7 +63,7 @@ class RepositoryFetchingIT extends AbstractIntegrationTest {
             assertThat(membership.getMember().personalInfo()).isNotNull();
             assertThat(membership.getFamily().memberCount()).isEqualTo(3);
         });
-        assertThat(measured.statements()).isLessThanOrEqualTo(5);
+        assertThat(measured.statements()).isEqualTo(3);
     }
 
     @Test
@@ -99,5 +112,32 @@ class RepositoryFetchingIT extends AbstractIntegrationTest {
 
         assertThat(measured.result()).extracting(RoleResponse::getMemberCount).containsExactlyInAnyOrder(1, 2);
         assertThat(measured.statements()).isEqualTo(3);
+    }
+
+    @Test
+    void shouldMapDetachedMemberWithProfileAndAuthoritiesWithoutQueries() {
+        var token = api.register("member").getToken();
+        var expected = api.me(token);
+        var member = members.findProfileWithAuthorities(expected.id()).orElseThrow();
+
+        var measured = database.measureQueries(() -> memberMapper.toDto(member));
+
+        assertThat(measured.result()).isEqualTo(expected);
+        assertThat(measured.statements()).isZero();
+    }
+
+    @Test
+    void shouldMapDetachedTaskWithBothParticipantProfilesWithoutQueries() {
+        var owner = api.register("owner").getToken();
+        var assignee = api.register("assignee").getToken();
+        var familyId = api.createFamily(owner, "Семья").getFamily().id();
+        var membership = api.join(assignee, api.invite(owner, invitation(familyId)));
+        var expected = api.createTask(owner, task(familyId, "Задача для участника", membership.getId()));
+        var savedTask = tasks.findWithParticipants(expected.id()).orElseThrow();
+
+        var measured = database.measureQueries(() -> taskMapper.toDto(savedTask));
+
+        assertThat(measured.result()).isEqualTo(expected);
+        assertThat(measured.statements()).isZero();
     }
 }

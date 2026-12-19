@@ -24,12 +24,11 @@ public class MemberService {
     private final MemberMapper memberMapper;
     private final MemberRepository memberRepository;
     private final FamilyMemberRepository memberships;
-    private final FamilyMembershipReader membershipReader;
 
     @Transactional(readOnly = true)
     public List<ReadFamilyMemberDto> getFamilyMembers(UUID memberId) {
         requireMemberExists(memberId);
-        return membershipReader.toDtos(memberships.findMemberMemberships(memberId));
+        return memberMapper.toMembershipDtos(memberships.findMemberMemberships(memberId));
     }
 
     @Transactional(readOnly = true)

@@ -5,25 +5,32 @@ import by.magofrays.dto.response.AccessResponse;
 import by.magofrays.dto.response.RoleResponse;
 import by.magofrays.entity.Access;
 import by.magofrays.entity.Role;
-import org.mapstruct.AfterMapping;
+import by.magofrays.repository.projection.RoleSummary;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
-import org.mapstruct.MappingTarget;
+
+import java.util.List;
 
 @Mapper(componentModel = "spring")
 public interface RoleMapper {
 
-    @Mapping(target = "memberCount", expression = "java(role.getFamilyMembers().size())")
-    @Mapping(target = "accessList", ignore = true)
-    RoleResponse toDto(Role role);
-
     @Mapping(target = "name", source = "roleName")
     @Mapping(target = "accessList", source = "accesses")
+    @Mapping(target = "id", ignore = true)
+    @Mapping(target = "family", ignore = true)
+    @Mapping(target = "familyMembers", ignore = true)
     Role toEntity(CreateUpdateRoleRequest request);
 
-    @AfterMapping
-    default void toAccessResponse(@MappingTarget RoleResponse response, Role role){
-        response.setAccessList(role.getAccessList().stream().map(Access::valueOf)
-                .map(access -> new AccessResponse(access.name(), access.getDescription())).toList());
+    default RoleResponse toDto(RoleSummary role) {
+        return new RoleResponse(role.id(), role.name(), role.value(), describeAccesses(role.accesses()), role.memberCount());
+    }
+
+    default RoleResponse toDto(Role role, int memberCount) {
+        return toDto(new RoleSummary(role.getId(), role.getName(), role.getValue(), role.getAccessList(), memberCount));
+    }
+
+    static List<AccessResponse> describeAccesses(List<String> accesses) {
+        return accesses.stream().map(Access::valueOf)
+                .map(access -> new AccessResponse(access.name(), access.getDescription())).toList();
     }
 }

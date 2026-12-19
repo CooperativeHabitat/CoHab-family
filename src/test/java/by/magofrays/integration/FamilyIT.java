@@ -1,5 +1,6 @@
 package by.magofrays.integration;
 
+import by.magofrays.dto.response.RoleResponse;
 import by.magofrays.service.InvitationCleanupService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -180,6 +181,22 @@ class FamilyIT extends AbstractIntegrationTest {
         assertThat(measured.statements()).isLessThanOrEqualTo(6);
         assertThat(database.cachedFamilyAccesses(familyId, memberId))
                 .contains("SHOW_TASKS").doesNotContain("MANAGE_ROLE");
+    }
+
+    @Test
+    void shouldReturnCurrentRolesWhenRoleIsDetached() {
+        var owner = api.register("owner").getToken();
+        var member = api.register("member").getToken();
+        var familyId = api.createFamily(owner, "Семья").getFamily().id();
+        var membership = api.join(member, api.invite(owner, invitation(familyId)));
+        var request = assignRole(familyId, membership.getId(), "Админ");
+        var withAdmin = api.attachRole(owner, request);
+
+        var withoutAdmin = api.detachRole(owner, request);
+
+        assertThat(withAdmin.getRoles()).extracting(RoleResponse::getName).containsExactlyInAnyOrder("Админ", "Участник");
+        assertThat(withoutAdmin.getRoles()).extracting(RoleResponse::getName).containsExactly("Участник");
+        assertThat(withoutAdmin.getFamily().memberCount()).isEqualTo(2);
     }
 
     @Test
