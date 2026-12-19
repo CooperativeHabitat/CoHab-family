@@ -81,7 +81,7 @@ services:
       - COHAB_DB_USER=${COHAB_DB_USER}
       - COHAB_DB_CONTAINER_NAME=${COHAB_DB_CONTAINER_NAME}
       - COHAB_DB_PORT=${COHAB_DB_PORT}
-      - JWT_EXPIRES_AT=${JWT_EXPIRES_AT}
+      - JWT_EXPIRES_AT=${JWT_EXPIRES_AT:-24h}
       - REFRESH_TOKEN_TTL=${REFRESH_TOKEN_TTL:-30d}
       - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
       - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-}
@@ -109,8 +109,12 @@ services:
     build:
       context: ../CoHab-frontend/
       dockerfile: Dockerfile
+      args:
+        VITE_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       tags:
         - cohab-frontend
+    environment:
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
     image: 'cohab-frontend'
     restart: unless-stopped
     ports:
