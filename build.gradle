@@ -1,15 +1,15 @@
 plugins {
 	id 'java'
-	id 'org.springframework.boot' version '3.5.6'
+	id 'org.springframework.boot' version '4.1.2'
 	id 'io.spring.dependency-management' version '1.1.7'
 }
 
 group = 'by.magofrays'
-version = '1.0.0'
+version = '1.1.0'
 
 java {
 	toolchain {
-		languageVersion = JavaLanguageVersion.of(21)
+		languageVersion = JavaLanguageVersion.of(25)
 	}
 }
 
@@ -18,42 +18,73 @@ configurations {
 		extendsFrom annotationProcessor
 	}
 }
+ext {
+	set('springCloudVersion', "2025.1.4")
+}
 
 repositories {
 	mavenCentral()
 }
 
 dependencies {
-	implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
-	annotationProcessor 'org.springframework.boot:spring-boot-configuration-processor'
+	// Security
+	implementation 'org.springframework.boot:spring-boot-starter-oauth2-resource-server'
 	implementation 'org.springframework.boot:spring-boot-starter-security'
-    implementation 'org.springframework.boot:spring-boot-starter-aop'
+
+	// DB
+	implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+	implementation 'org.springframework.boot:spring-boot-starter-liquibase'
+	implementation 'org.postgresql:postgresql:42.7.15'
+
+	// Cache
     implementation 'org.springframework.boot:spring-boot-starter-cache'
     implementation 'org.springframework.boot:spring-boot-starter-data-redis'
 
-    implementation 'org.aspectj:aspectjrt:1.8.7'
-    implementation 'org.aspectj:aspectjweaver:1.8.7'
-	implementation 'org.springframework.boot:spring-boot-starter-web'
+	// Kafka
+	implementation 'org.springframework.boot:spring-boot-starter-kafka'
+	implementation 'org.springframework.cloud:spring-cloud-stream'
+	implementation 'org.springframework.cloud:spring-cloud-stream-binder-kafka'
+
+	// API
+	implementation 'org.springframework.boot:spring-boot-starter-webmvc'
 	implementation 'org.springframework.boot:spring-boot-starter-validation'
+	implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.1'
     implementation 'org.springframework.kafka:spring-kafka'
     implementation 'org.apache.commons:commons-lang3:3.20.0'
-    implementation 'org.postgresql:postgresql:42.7.8'
 
+
+	// Util
     compileOnly 'org.projectlombok:lombok'
 	annotationProcessor 'org.projectlombok:lombok'
+
+	annotationProcessor 'org.mapstruct:mapstruct-processor:1.6.3'
+	implementation 'org.mapstruct:mapstruct:1.6.3'
+
+	// TEST
 	testImplementation 'org.springframework.boot:spring-boot-starter-test'
-
-    implementation 'org.mapstruct:mapstruct:1.6.3'
-	implementation 'com.auth0:java-jwt:4.5.0'
-    implementation 'org.liquibase:liquibase-core'
-
-    annotationProcessor 'org.mapstruct:mapstruct-processor:1.6.3'
+	testImplementation 'org.springframework.boot:spring-boot-testcontainers'
+	testImplementation 'org.testcontainers:testcontainers-postgresql'
+	testImplementation 'org.testcontainers:testcontainers-kafka'
+	testImplementation 'org.wiremock:wiremock-standalone:3.13.2'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
-springBoot {
-    mainClass = 'by.magofrays.CoHabApplication' 
+
+dependencyManagement {
+	imports {
+		mavenBom "org.springframework.cloud:spring-cloud-dependencies:${springCloudVersion}"
+	}
 }
+
+
 tasks.named('test') {
 	useJUnitPlatform()
+}
+
+tasks.named('bootJar') {
+	archiveFileName = 'app.jar'
+}
+
+tasks.named('processResources') {
+	exclude 'certs/**'
 }

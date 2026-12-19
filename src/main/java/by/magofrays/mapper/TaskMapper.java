@@ -14,6 +14,10 @@ public interface TaskMapper {
 
     @Mapping(target = "createdBy", ignore = true)
     @Mapping(target = "issuedTo", ignore = true)
+    @Mapping(target = "id", ignore = true)
+    @Mapping(target = "createdDate", ignore = true)
+    @Mapping(target = "isMarked", ignore = true)
+    @Mapping(target = "isChecked", ignore = true)
     Task toEntity(CreateUpdateTaskRequest task);
 
 }

@@ -1,46 +1,67 @@
 package by.magofrays.service;
 
-import by.magofrays.entity.Access;
+import by.magofrays.entity.FamilyMember;
 import by.magofrays.exception.BusinessException;
 import by.magofrays.repository.FamilyMemberRepository;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.CachePut;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.http.HttpStatus;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
-@Slf4j
-@Component
+@Service
 @RequiredArgsConstructor
 public class AccessService {
-    private final FamilyMemberRepository memberRepository;
+    private static final String CACHE_NAME = "family:accesses";
+    private static final String CACHE_KEY = "#familyId.toString() + ':' + #memberId";
+    private final FamilyMemberRepository members;
+    private final CacheManager cacheManager;
 
-    @Transactional
-    @Cacheable(value = "family:accesses", key = "#familyId + ':' + #memberId")
-    public List<String> getAccessesByFamilyAndMemberId(UUID familyId, UUID memberId) {
+    public FamilyMember requireMembership(UUID familyId, UUID memberId) {
+        return members.findMembership(familyId, memberId)
+                .orElseThrow(() -> new BusinessException(HttpStatus.FORBIDDEN, "Пользователь не состоит в этой семье"));
+    }
 
-        var familyMember = memberRepository.findByMember_IdAndFamily_Id(memberId, familyId).orElseThrow(
-                () -> new BusinessException(HttpStatus.BAD_REQUEST, "Не удалось найти пользователя " + memberId + " в семье " + familyId + "!")
-        );
-        return familyMember.getRoles().stream().flatMap(role -> role.getAccessList().stream()).distinct().collect(Collectors.toList());
+    @Transactional(readOnly = true)
+    @Cacheable(value = CACHE_NAME, key = CACHE_KEY)
+    public List<String> findAccesses(UUID familyId, UUID memberId) {
+        return loadAccesses(familyId, memberId);
     }
 
     @Transactional
-    @CacheEvict(value = "family:accesses", key = "#familyId + ':' + #memberId", beforeInvocation = true)
-    public List<String> updateAccesses(UUID familyId, UUID memberId){
-        var familyMember = memberRepository.findByMember_IdAndFamily_Id(memberId, familyId).orElseThrow(
-                () -> new BusinessException(HttpStatus.BAD_REQUEST, "Не удалось найти пользователя " + memberId + " в семье " + familyId + "!")
-        );
-        return familyMember.getRoles().stream().flatMap(role -> role.getAccessList().stream()).distinct().collect(Collectors.toList());
-
+    @CachePut(value = CACHE_NAME, key = CACHE_KEY)
+    public List<String> updateAccesses(UUID familyId, UUID memberId) {
+        return loadAccesses(familyId, memberId);
     }
 
+    @Transactional
+    public void updateAccessesForMembers(UUID familyId, Collection<UUID> memberIds) {
+        if (memberIds.isEmpty()) {
+            return;
+        }
+        var cache = Objects.requireNonNull(cacheManager.getCache(CACHE_NAME));
+        for (var member : members.findMembershipsWithRoles(familyId, memberIds)) {
+            cache.put(familyId + ":" + member.getMember().getId(), accesses(member));
+        }
+    }
+
+    @CacheEvict(value = CACHE_NAME, key = CACHE_KEY)
+    public void evictAccesses(UUID familyId, UUID memberId) {
+    }
+
+    List<String> accesses(FamilyMember member) {
+        return member.getRoles().stream().flatMap(role -> role.getAccessList().stream()).distinct().toList();
+    }
+
+    private List<String> loadAccesses(UUID familyId, UUID memberId) {
+        return accesses(requireMembership(familyId, memberId));
+    }
 }

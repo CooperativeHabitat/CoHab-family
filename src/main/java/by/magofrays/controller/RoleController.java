@@ -13,7 +13,6 @@ import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
@@ -23,19 +22,18 @@ import java.util.stream.Stream;
 
 @RestController
 @RequiredArgsConstructor
-@RequestMapping("api/role")
+@RequestMapping("/api/v1/role")
 public class RoleController {
     private final RoleService roleService;
 
 
     @GetMapping("{familyId}")
-    @PreAuthorize("hasAuthority('USER') && hasPermission(#familyId, 'family', 'SHOW_ROLES')")
-    public ResponseEntity<List<RoleResponse>> getFamilyRoles(@PathVariable @NotNull UUID familyId) {
+    public ResponseEntity<List<RoleResponse>> getFamilyRoles(
+            @PathVariable @NotNull UUID familyId) {
         return ResponseEntity.ok(roleService.getFamilyRoles(familyId));
     }
 
     @GetMapping("/accesses")
-    @PreAuthorize("hasAuthority('USER')")
     public ResponseEntity<List<AccessResponse>> getAccesses() {
         return ResponseEntity.ok(Stream.of(Access.values())
                 .map(access ->
@@ -46,27 +44,24 @@ public class RoleController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAuthority('USER') && hasPermission(#request.familyId, 'family', 'MANAGE_ROLE')")
-    public ResponseEntity<RoleResponse> createRole(@RequestBody @Validated CreateUpdateRoleRequest request) {
+    public ResponseEntity<RoleResponse> createRole(
+            @RequestBody @Validated CreateUpdateRoleRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(roleService.createRole(request));
     }
 
     @DeleteMapping
-    @PreAuthorize("hasAuthority('USER') && hasPermission(#request.familyId, 'family', 'MANAGE_ROLE')")
-    public ResponseEntity<?> deleteRole(@RequestBody @Validated DeleteRoleRequest request) {
+    public ResponseEntity<Void> deleteRole(@RequestBody @Validated DeleteRoleRequest request) {
         roleService.deleteRole(request);
         return ResponseEntity.noContent().build();
     }
 
     @PutMapping
-    @PreAuthorize("hasAuthority('USER') && hasPermission(#request.familyId, 'family', 'MANAGE_ROLE')")
     public ResponseEntity<RoleResponse> updateRole(
             @RequestBody @Validated({UpdateGroup.class}) CreateUpdateRoleRequest request) {
         return ResponseEntity.ok(roleService.updateRole(request));
     }
 
     @PostMapping("/attach")
-    @PreAuthorize("hasAuthority('USER') && hasPermission(#request.familyId, 'family', 'MANAGE_MEMBER_ROLES')")
     public ResponseEntity<ReadFamilyMemberDto> attachRole(
             @RequestBody @Validated AttachRoleRequest request
     ) {
@@ -74,7 +69,6 @@ public class RoleController {
     }
 
     @PostMapping("/detach")
-    @PreAuthorize("hasAuthority('USER') && hasPermission(#request.familyId, 'family', 'MANAGE_MEMBER_ROLES')")
     public ResponseEntity<ReadFamilyMemberDto> detachRole(
             @RequestBody @Validated AttachRoleRequest request
     ) {

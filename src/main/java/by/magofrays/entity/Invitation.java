@@ -1,16 +1,26 @@
 package by.magofrays.entity;
 
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import lombok.AllArgsConstructor;
 import lombok.Builder;
-import lombok.Data;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
 
-@Data
+@Entity
+@Getter
+@Setter
 @Builder
+@NoArgsConstructor
+@AllArgsConstructor
 public class Invitation {
-    private String invitationCode;
+    @Id
     private UUID familyId;
-    private Integer numMembers; // сколько человек приглашаем
-    private LocalDateTime expiresAt; // сколько живем
+    private String invitationCode;
+    private Integer numMembers;
+    private LocalDateTime expiresAt;
 }

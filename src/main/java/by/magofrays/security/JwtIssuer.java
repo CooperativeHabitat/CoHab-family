@@ -1,37 +1,35 @@
 package by.magofrays.security;
 
-
-import com.auth0.jwt.JWT;
-import com.auth0.jwt.algorithms.Algorithm;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
-import lombok.SneakyThrows;
 import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtClaimsSet;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.stereotype.Component;
 
-import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.List;
+import java.util.UUID;
 
 @Component
 @RequiredArgsConstructor
 public class JwtIssuer {
+    private final JwtEncoder encoder;
     private final JwtProperties properties;
 
-    @SneakyThrows
-    public String issue(MemberPrincipal principal) {
-        List<String> authorities = principal.getAuthorities().stream()
-                .map(GrantedAuthority::getAuthority)
-                .toList();
-        return JWT.create()
-                .withSubject(String.valueOf(principal.getId()))
-                .withIssuedAt(Instant.now())
-                .withExpiresAt(Instant.now().plus(Duration.of(properties.getExpiresAt(), ChronoUnit.SECONDS)))
-                .withClaim("username", principal.getUsername())
-                .withClaim("scope", authorities)
-                .sign(Algorithm.RSA256(properties.getPrivateKey()));
+    public Jwt issue(MemberPrincipal principal) {
+        var now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        var expiresAt = now.plus(properties.getExpiresAt());
+        var authorities = principal.getAuthorities().stream().map(GrantedAuthority::getAuthority).toList();
+        var claims = JwtClaimsSet.builder()
+                .id(UUID.randomUUID().toString())
+                .subject(principal.getId().toString())
+                .issuedAt(now)
+                .expiresAt(expiresAt)
+                .claim("username", principal.getUsername())
+                .claim("scope", authorities)
+                .build();
+        return encoder.encode(JwtEncoderParameters.from(claims));
     }
-
-
 }

@@ -6,6 +6,7 @@ import by.magofrays.dto.request.AttachRoleRequest;
 import by.magofrays.dto.request.CreateUpdateRoleRequest;
 import by.magofrays.dto.response.ReadFamilyMemberDto;
 import by.magofrays.dto.response.RoleResponse;
+import by.magofrays.dto.response.NotificationMessage;
 import by.magofrays.entity.Access;
 import by.magofrays.entity.Family;
 import by.magofrays.entity.Role;
@@ -13,8 +14,8 @@ import by.magofrays.exception.BusinessException;
 import by.magofrays.mapper.MemberMapper;
 import by.magofrays.mapper.RoleMapper;
 import by.magofrays.repository.FamilyMemberRepository;
-import by.magofrays.repository.FamilyRepository;
 import by.magofrays.repository.RoleRepository;
+import by.magofrays.repository.FamilyRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -30,13 +31,13 @@ import java.util.stream.Stream;
 @RequiredArgsConstructor
 public class RoleService {
     private final RoleMapper roleMapper;
-    private final FamilyRepository familyRepository;
     private final RoleRepository roleRepository;
+    private final FamilyRepository families;
     private final NotificationService notificationService;
     private final FamilyProperties familyProperties;
     private final AccessService accessService;
     private final FamilyMemberRepository familyMemberRepository;
-    private final MemberMapper familyMemberMapper;
+    private final MemberMapper memberMapper;
 
     @Transactional
     public List<Role> createBaseRoles(Family family) {
@@ -67,9 +68,9 @@ public class RoleService {
                                 Access.SHOW_ROLES
                         ).map(Enum::name).toList()
                 ).build());
-        notificationService.sendNotificationFamily("create-role",
+        notificationService.sendNotificationFamily(new NotificationMessage.Content("create-role",
                 "Базовые роли %s, %s были созданы".formatted(member.getName(), admin.getName()),
-                getClass().getName(),
+                getClass().getSimpleName()),
                 family,
                 null
         );
@@ -79,20 +80,19 @@ public class RoleService {
 
     @Transactional
     public RoleResponse createRole(CreateUpdateRoleRequest request) {
+        var family = families.findById(request.familyId()).orElseThrow(() ->
+                new BusinessException(HttpStatus.NOT_FOUND, "Семьи с id " + request.familyId() + " не существует"));
         log.debug("Trying to create role {} for family {}", request.roleName(), request.familyId());
-        var family = familyRepository.findById(request.familyId())
-                .orElseThrow(() ->
-                        new BusinessException(HttpStatus.NOT_FOUND, "Семьи с id " + request.familyId() + " не существует"));
-        if (roleRepository.findByNameAndFamily_Id(request.roleName(), request.familyId()).isPresent()) {
+        if (roleRepository.findRoleByName(request.roleName(), request.familyId()).isPresent()) {
             throw new BusinessException(HttpStatus.BAD_REQUEST,
                     "Роль в семье %s с таким названием уже существует".formatted(request.familyId()));
         }
         var entity = roleMapper.toEntity(request);
         entity.setFamily(family);
         entity = roleRepository.save(entity);
-        notificationService.sendNotificationFamily("create-role",
+        notificationService.sendNotificationFamily(new NotificationMessage.Content("create-role",
                 "Роль %s была создана".formatted(entity.getName()),
-                getClass().getName(),
+                getClass().getSimpleName()),
                 family,
                 null
         );
@@ -103,30 +103,33 @@ public class RoleService {
     @Transactional
     public RoleResponse updateRole(CreateUpdateRoleRequest request) {
         log.debug("Trying to update role {} for family {}", request.roleName(), request.familyId());
-        var entity = roleRepository.findById(request.roleId())
+        var entity = roleRepository.findFamilyRole(request.roleId(), request.familyId())
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND,
                         "Роль с id " + request.roleId() + " не существует"));
         entity.setName(request.roleName());
         entity.setAccessList(request.accesses().stream().map(Enum::name).toList());
         entity.setValue(request.value());
         entity = roleRepository.save(entity);
+        var affected = memberIds(entity);
+        refreshRoleAccesses(entity.getFamily().getId(), affected);
         log.info("Role {} was updated", request.roleId());
         return roleMapper.toDto(entity);
     }
 
+    @Transactional(readOnly = true)
     public List<RoleResponse> getFamilyRoles(UUID familyId) {
         log.info("Sending roles in family {}", familyId);
-        return roleRepository.findByFamily_Id(familyId).stream().map(roleMapper::toDto).toList();
+        return roleRepository.findFamilyRoles(familyId).stream().map(roleMapper::toDto).toList();
     }
 
     @Transactional
     public ReadFamilyMemberDto attachRoleToMember(AttachRoleRequest request) {
         log.debug("Trying to attach role '{}' to familyMember {}", request.roleName(), request.familyId());
-        var familyMemberEntity = familyMemberRepository.findById(request.familyMemberId())
+        var familyMemberEntity = familyMemberRepository.findFamilyMembership(request.familyMemberId(), request.familyId())
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND,
                         "Члена семьи с id: " + request.familyMemberId() + " не существует"
                 ));
-        var roleEntity = roleRepository.findByNameAndFamily_Id(request.roleName(), request.familyId())
+        var roleEntity = roleRepository.findRoleByName(request.roleName(), request.familyId())
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND,
                         "Роли %s не существует в семье %s".formatted(request.roleName(), request.familyId())));
 
@@ -141,23 +144,24 @@ public class RoleService {
         familyMemberRepository.saveAndFlush(familyMemberEntity);
         accessService.updateAccesses(request.familyId(), familyMemberEntity.getMember().getId());
         log.info("Role '{}' attached to familyMember: {}", request.roleName(), request.familyMemberId());
-        notificationService.sendNotificationFamily("create-role",
+        notificationService.sendNotificationFamily(new NotificationMessage.Content("create-role",
                 "Роль '%s' была назначена на %s".formatted(request.roleName(), familyMemberEntity.getMember().getUsername()),
-                getClass().getName(),
+                getClass().getSimpleName()),
                 familyMemberEntity.getFamily(),
                 null
         );
-        return familyMemberMapper.toDto(familyMemberEntity);
+        return familyMemberRepository.findMembershipDetails(familyMemberEntity.getId())
+                .map(memberMapper::toMembershipDto).orElseThrow();
     }
 
     @Transactional
     public ReadFamilyMemberDto detachRoleFromMember(AttachRoleRequest request) {
         log.debug("Trying to detach role '{}' to familyMember {}", request.roleName(), request.familyId());
-        var familyMemberEntity = familyMemberRepository.findById(request.familyMemberId())
+        var familyMemberEntity = familyMemberRepository.findFamilyMembership(request.familyMemberId(), request.familyId())
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND,
                         "Члена семьи с id: " + request.familyMemberId() + " не существует"
                 ));
-        var roleEntity = roleRepository.findByNameAndFamily_Id(request.roleName(), request.familyId())
+        var roleEntity = roleRepository.findRoleByName(request.roleName(), request.familyId())
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND,
                         "Роли %s не существует в семье %s".formatted(request.roleName(), request.familyId())));
         if (!familyMemberEntity.getRoles().contains(roleEntity)) {
@@ -171,20 +175,33 @@ public class RoleService {
         familyMemberRepository.saveAndFlush(familyMemberEntity);
         accessService.updateAccesses(request.familyId(), familyMemberEntity.getMember().getId());
         log.info("Role '{}' detached from familyMember: {}", request.roleName(), request.familyMemberId());
-        notificationService.sendNotificationFamily("create-role",
+        notificationService.sendNotificationFamily(new NotificationMessage.Content("create-role",
                 "Роль '%s' была отозвана на %s".formatted(request.roleName(), familyMemberEntity.getMember().getUsername()),
-                getClass().getName(),
+                getClass().getSimpleName()),
                 familyMemberEntity.getFamily(),
                 null
         );
-        return familyMemberMapper.toDto(familyMemberEntity);
+        return familyMemberRepository.findMembershipDetails(familyMemberEntity.getId())
+                .map(memberMapper::toMembershipDto).orElseThrow();
     }
 
     @Transactional
     public void deleteRole(DeleteRoleRequest roleRequest) {
-        var role = roleRepository.findById(roleRequest.roleId()).orElseThrow(() ->
-                new BusinessException(HttpStatus.NOT_FOUND,
-                        "Роль %s не существует".formatted(roleRequest.roleId())));
-        roleRepository.delete(role);
+        var familyId = roleRequest.familyId();
+        var roleId = roleRequest.roleId();
+        var affected = roleRepository.findAssignedMemberIds(familyId, roleId);
+        if (roleRepository.deleteFamilyRole(familyId, roleId) == 0) {
+            throw new BusinessException(HttpStatus.NOT_FOUND, "Роль %s не существует".formatted(roleId));
+        }
+        accessService.updateAccessesForMembers(familyId, affected);
+    }
+
+    private List<UUID> memberIds(Role role) {
+        return role.getFamilyMembers().stream().map(member -> member.getMember().getId()).toList();
+    }
+
+    private void refreshRoleAccesses(UUID familyId, List<UUID> affected) {
+        roleRepository.flush();
+        accessService.updateAccessesForMembers(familyId, affected);
     }
 }

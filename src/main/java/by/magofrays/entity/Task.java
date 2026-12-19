@@ -1,6 +1,7 @@
 package by.magofrays.entity;
 
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -21,9 +22,9 @@ public class Task {
     private UUID id;
     private String taskName;
     private String description;
-    @ManyToOne
+    @ManyToOne(fetch = FetchType.LAZY)
     private FamilyMember createdBy;
-    @ManyToOne
+    @ManyToOne(fetch = FetchType.LAZY)
     private FamilyMember issuedTo;
     private LocalDateTime createdDate;
     private LocalDateTime dueDate;

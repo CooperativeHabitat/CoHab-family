@@ -1,39 +1,32 @@
 package by.magofrays.security;
 
-
-import by.magofrays.entity.SuperRole;
+import by.magofrays.entity.Member;
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import lombok.Builder;
-import lombok.Data;
 import lombok.Getter;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
 import java.util.List;
 import java.util.UUID;
 
-@Builder
-@Data
-public class MemberPrincipal implements UserDetails {
-    @Getter
-    private UUID id;
-    private String username;
+@Getter
+public final class MemberPrincipal implements UserDetails {
+    private final UUID id;
+    private final String username;
     @JsonIgnore
-    private String password;
-    private SuperRole superRole;
+    private final String password;
+    private final List<GrantedAuthority> authorities;
 
-    @Override
-    public List<SuperRole> getAuthorities() {
-        return List.of(superRole);
+    public MemberPrincipal(Member member) {
+        this(member.getId(), member.getUsername(), member.getPassword(), member.getGlobalAuthorities().stream().map(authority -> authority.getName()).toList());
     }
 
-    @Override
-    public String getPassword() {
-        return password;
+    public MemberPrincipal(UUID id, String username, String password, List<String> authorities) {
+        this.id = id;
+        this.username = username;
+        this.password = password;
+        this.authorities = authorities.stream().distinct()
+                .<GrantedAuthority>map(SimpleGrantedAuthority::new).toList();
     }
-
-    @Override
-    public String getUsername() {
-        return username;
-    }
-
 }

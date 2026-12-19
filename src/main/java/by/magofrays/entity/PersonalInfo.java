@@ -24,6 +24,7 @@ public class PersonalInfo {
     String firstname;
     String lastname;
     LocalDate birthDate;
+    String email;
 
     @OneToOne
     @JoinColumn(name = "member_id", unique = true)

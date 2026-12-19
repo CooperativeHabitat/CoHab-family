@@ -1,32 +1,37 @@
 package by.magofrays.configuration;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.convert.DurationUnit;
 import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.cache.RedisCacheConfiguration;
 import org.springframework.data.redis.cache.RedisCacheManager;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
-import org.springframework.data.redis.serializer.Jackson2JsonRedisSerializer;
+import org.springframework.data.redis.serializer.JacksonJsonRedisSerializer;
 import org.springframework.data.redis.serializer.RedisSerializationContext;
 import org.springframework.data.redis.serializer.StringRedisSerializer;
+import tools.jackson.databind.ObjectMapper;
 
 import java.time.Duration;
+import java.time.temporal.ChronoUnit;
 
 @Configuration
 @EnableCaching
+@EnableConfigurationProperties(CacheConfiguration.CacheProperties.class)
 public class CacheConfiguration {
 
-    @Value("${redis.cache.ttl}")
-    private Integer ttl;
+    @ConfigurationProperties("redis.cache")
+    public record CacheProperties(@DurationUnit(ChronoUnit.SECONDS) Duration ttl) {
+    }
 
     @Bean
-    public RedisCacheManager cacheManager(RedisConnectionFactory cf) {
+    public RedisCacheManager cacheManager(RedisConnectionFactory cf, CacheProperties properties) {
 
         ObjectMapper mapper = new ObjectMapper();
-        Jackson2JsonRedisSerializer<Object> serializer =
-                new Jackson2JsonRedisSerializer<>(mapper, Object.class);
+        JacksonJsonRedisSerializer<Object> serializer =
+                new JacksonJsonRedisSerializer<>(mapper, Object.class);
 
         RedisCacheConfiguration cfg = RedisCacheConfiguration.defaultCacheConfig()
                 .serializeValuesWith(
@@ -37,11 +42,12 @@ public class CacheConfiguration {
                         RedisSerializationContext.SerializationPair
                                 .fromSerializer(new StringRedisSerializer())
                 )
-                .entryTtl(Duration.ofSeconds(ttl))
+                .entryTtl(properties.ttl())
                 .disableCachingNullValues();
 
         return RedisCacheManager.builder(cf)
                 .cacheDefaults(cfg)
+                .transactionAware()
                 .build();
     }
 }
