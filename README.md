@@ -68,6 +68,8 @@ CoHab сам обменивает код на ID-токен Google и прове
 
 Вход по паролю, вход через Google и регистрация возвращают access-токен в поле `token`, refresh-токен в поле `refreshToken` и срок действия access-токена в поле `expiresAt`. Для запросов к защищённому API передавайте `Authorization: Bearer <token>`.
 
+Указывайте сроки действия токенов с единицей времени, например `JWT_EXPIRES_AT=60m` и `REFRESH_TOKEN_TTL=30d`. В `application.yaml` эти значения настраиваются через `security.jwt.expires-at` и `security.jwt.refresh-ttl`.
+
 Для обновления отправьте текущий refresh-токен в теле запроса. Для этой ручки заголовок `Authorization` опускается.
 
 ```http

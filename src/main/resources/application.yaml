@@ -76,8 +76,8 @@ security:
   jwt:
     public-key: ${JWT_PUBLIC_KEY:file:src/main/resources/certs/public.pem}
     private-key: ${JWT_PRIVATE_KEY:file:src/main/resources/certs/private.pem}
-    expires-at: ${JWT_EXPIRES_AT:24h}
-    refresh-ttl: ${REFRESH_TOKEN_TTL:30d}
+    expires-at: "${JWT_EXPIRES_AT:24h}"
+    refresh-ttl: "${REFRESH_TOKEN_TTL:30d}"
   cors:
     allowed-origins: ${ALLOWED_ORIGINS:http://localhost:5173}
     allowed-methods: ${ALLOWED_METHODS:GET,POST,PUT,DELETE,OPTIONS}

@@ -5,7 +5,6 @@ import by.magofrays.dto.response.AccessResponse;
 import by.magofrays.dto.response.RoleResponse;
 import by.magofrays.entity.Access;
 import by.magofrays.entity.Role;
-import by.magofrays.repository.projection.RoleSummary;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
@@ -21,16 +20,11 @@ public interface RoleMapper {
     @Mapping(target = "familyMembers", ignore = true)
     Role toEntity(CreateUpdateRoleRequest request);
 
-    default RoleResponse toDto(RoleSummary role) {
-        return new RoleResponse(role.id(), role.name(), role.value(), describeAccesses(role.accesses()), role.memberCount());
-    }
+    @Mapping(target = "memberCount", expression = "java(role.getFamilyMembers().size())")
+    RoleResponse toDto(Role role);
 
-    default RoleResponse toDto(Role role, int memberCount) {
-        return toDto(new RoleSummary(role.getId(), role.getName(), role.getValue(), role.getAccessList(), memberCount));
-    }
-
-    static List<AccessResponse> describeAccesses(List<String> accesses) {
-        return accesses.stream().map(Access::valueOf)
-                .map(access -> new AccessResponse(access.name(), access.getDescription())).toList();
+    default AccessResponse describeAccess(String name) {
+        var access = Access.valueOf(name);
+        return new AccessResponse(access.name(), access.getDescription());
     }
 }

@@ -89,7 +89,7 @@ public class FamilyService {
         notificationService.sendNotificationFamily(new NotificationMessage.Content("invite-member",
                 "%s вступил в семью по коду-приглашению".formatted(member.getUsername()),
                 getClass().getSimpleName()), family, memberId);
-        return memberMapper.toMembershipDto(familyMemberRepository.findMembershipRows(familyMember.getId()));
+        return membershipDto(familyMember.getId());
     }
 
     @Transactional
@@ -109,7 +109,7 @@ public class FamilyService {
         accessService.updateAccesses(family.getId(), memberId);
         notificationService.sendNotificationFamily(new NotificationMessage.Content("create-family", "Семья была создана",
                 getClass().getSimpleName()), family, null);
-        return memberMapper.toMembershipDto(familyMemberRepository.findMembershipRows(ownerFamilyMember.getId()));
+        return membershipDto(ownerFamilyMember.getId());
     }
 
     @Transactional
@@ -120,7 +120,7 @@ public class FamilyService {
             ensureNameAvailable(request.familyName(), family.getCreatedBy().getId());
             family.setFamilyName(request.familyName());
         }
-        return memberMapper.toMembershipDto(familyMemberRepository.findMembershipRows(familyMember.getId()));
+        return membershipDto(familyMember.getId());
     }
 
     @Transactional
@@ -146,6 +146,10 @@ public class FamilyService {
                 family, memberId);
         accessService.evictAccesses(familyId, memberId);
         familyMemberRepository.deleteMembership(membership.getId());
+    }
+
+    private ReadFamilyMemberDto membershipDto(UUID membershipId) {
+        return familyMemberRepository.findMembershipDetails(membershipId).map(memberMapper::toMembershipDto).orElseThrow();
     }
 
     private FamilyMember addMemberToFamily(Family family, Member member) {

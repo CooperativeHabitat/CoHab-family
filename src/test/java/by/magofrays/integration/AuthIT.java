@@ -2,9 +2,15 @@ package by.magofrays.integration;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.UUID;
 
 import static by.magofrays.integration.CoHabTestDataFactory.login;
 import static by.magofrays.integration.GoogleOidcTestHelper.CLIENT_ID;
+import static by.magofrays.security.GlobalAuthorities.VERIFIED_USER;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.http.HttpStatus.BAD_GATEWAY;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
@@ -19,6 +25,22 @@ class AuthIT extends AbstractIntegrationTest {
     private GoogleOidcTestHelper google;
     @Autowired
     private CoHabDatabaseTestHelper database;
+    @Autowired
+    private JwtDecoder jwtDecoder;
+
+    @Test
+    void shouldUseConfiguredTokenLifetimesAndCurrentAuthoritiesWhenRegistering() {
+        var before = Instant.now();
+        var refreshTtl = Duration.ofDays(30);
+
+        var registration = api.register("member");
+        var accessToken = jwtDecoder.decode(registration.getToken());
+        var refreshExpiry = database.refreshSessionExpiry(UUID.fromString(accessToken.getSubject()));
+
+        assertThat(accessToken.getClaimAsStringList("scope")).containsExactly(VERIFIED_USER);
+        assertThat(Duration.between(accessToken.getIssuedAt(), accessToken.getExpiresAt())).isEqualTo(Duration.ofHours(1));
+        assertThat(refreshExpiry).isBetween(before.plus(refreshTtl), Instant.now().plus(refreshTtl));
+    }
 
     @Test
     void shouldIssueUsableTokenWhenPasswordIsCorrect() {

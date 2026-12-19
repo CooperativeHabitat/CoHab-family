@@ -34,7 +34,7 @@ public class Role {
     )
     @Fetch(FetchMode.SUBSELECT)
     @Builder.Default
-    private List<FamilyMember> familyMembers = new ArrayList<>();
+    private Set<FamilyMember> familyMembers = new LinkedHashSet<>();
 
     public void setFamily(Family family) {
         this.family = family;

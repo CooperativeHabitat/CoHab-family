@@ -5,7 +5,9 @@ import lombok.*;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 @Entity
@@ -27,7 +29,7 @@ public class FamilyMember {
 
     @Builder.Default
     @ManyToMany(mappedBy = "familyMembers")
-    private List<Role> roles = new ArrayList<>();
+    private Set<Role> roles = new LinkedHashSet<>();
 
     @Builder.Default
     @OneToMany(mappedBy = "createdBy")

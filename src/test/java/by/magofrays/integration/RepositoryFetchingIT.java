@@ -4,6 +4,7 @@ import by.magofrays.dto.response.ReadTaskDto;
 import by.magofrays.dto.response.RoleResponse;
 import by.magofrays.mapper.MemberMapper;
 import by.magofrays.mapper.TaskMapper;
+import by.magofrays.repository.FamilyMemberRepository;
 import by.magofrays.repository.MemberRepository;
 import by.magofrays.repository.TaskRepository;
 import org.junit.jupiter.api.Test;
@@ -22,6 +23,8 @@ class RepositoryFetchingIT extends AbstractIntegrationTest {
     private MemberRepository members;
     @Autowired
     private MemberMapper memberMapper;
+    @Autowired
+    private FamilyMemberRepository memberships;
     @Autowired
     private TaskRepository tasks;
     @Autowired
@@ -112,6 +115,21 @@ class RepositoryFetchingIT extends AbstractIntegrationTest {
 
         assertThat(measured.result()).extracting(RoleResponse::getMemberCount).containsExactlyInAnyOrder(1, 2);
         assertThat(measured.statements()).isEqualTo(3);
+    }
+
+    @Test
+    void shouldMapDetachedMembershipWithProfileAndCountsWithoutQueries() {
+        var owner = api.register("owner").getToken();
+        var member = api.register("member").getToken();
+        var family = api.createFamily(owner, "Семья").getFamily().id();
+        var expected = api.join(member, api.invite(owner, invitation(family)));
+        var membership = memberships.findMembershipDetails(expected.getId()).orElseThrow();
+
+        var measured = database.measureQueries(() -> memberMapper.toMembershipDto(membership));
+
+        assertThat(measured.result()).isEqualTo(expected);
+        assertThat(measured.result().getRoles()).singleElement().extracting(RoleResponse::getMemberCount).isEqualTo(2);
+        assertThat(measured.statements()).isZero();
     }
 
     @Test

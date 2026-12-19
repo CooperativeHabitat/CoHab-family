@@ -97,7 +97,7 @@ public class RoleService {
                 null
         );
         log.info("Created role {} for family {}", request.roleName(), request.familyId());
-        return roleMapper.toDto(entity, 0);
+        return roleMapper.toDto(entity);
     }
 
     @Transactional
@@ -113,13 +113,13 @@ public class RoleService {
         var affected = memberIds(entity);
         refreshRoleAccesses(entity.getFamily().getId(), affected);
         log.info("Role {} was updated", request.roleId());
-        return roleMapper.toDto(entity, affected.size());
+        return roleMapper.toDto(entity);
     }
 
     @Transactional(readOnly = true)
     public List<RoleResponse> getFamilyRoles(UUID familyId) {
         log.info("Sending roles in family {}", familyId);
-        return roleRepository.findFamilyRoleSummaries(familyId).stream().map(roleMapper::toDto).toList();
+        return roleRepository.findFamilyRoles(familyId).stream().map(roleMapper::toDto).toList();
     }
 
     @Transactional
@@ -150,7 +150,8 @@ public class RoleService {
                 familyMemberEntity.getFamily(),
                 null
         );
-        return memberMapper.toMembershipDto(familyMemberRepository.findMembershipRows(familyMemberEntity.getId()));
+        return familyMemberRepository.findMembershipDetails(familyMemberEntity.getId())
+                .map(memberMapper::toMembershipDto).orElseThrow();
     }
 
     @Transactional
@@ -180,7 +181,8 @@ public class RoleService {
                 familyMemberEntity.getFamily(),
                 null
         );
-        return memberMapper.toMembershipDto(familyMemberRepository.findMembershipRows(familyMemberEntity.getId()));
+        return familyMemberRepository.findMembershipDetails(familyMemberEntity.getId())
+                .map(memberMapper::toMembershipDto).orElseThrow();
     }
 
     @Transactional

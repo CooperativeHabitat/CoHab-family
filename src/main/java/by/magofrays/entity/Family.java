@@ -6,8 +6,11 @@ import org.hibernate.annotations.Fetch;
 import org.hibernate.annotations.FetchMode;
 
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 @Getter
@@ -26,7 +29,7 @@ public class Family {
     @OneToMany(mappedBy = "family")
     @Fetch(FetchMode.SUBSELECT)
     @Builder.Default
-    private List<FamilyMember> members = new ArrayList<>();
+    private Set<FamilyMember> members = new LinkedHashSet<>();
 
     @ManyToOne(fetch = FetchType.LAZY)
     private Member createdBy;
@@ -36,7 +39,7 @@ public class Family {
     private List<Role> roles = new ArrayList<>();
 
     public void addMember(FamilyMember familyMember) {
-        familyMember.setAddedAt(LocalDateTime.now());
+        familyMember.setAddedAt(LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS));
         members.add(familyMember);
     }
 }

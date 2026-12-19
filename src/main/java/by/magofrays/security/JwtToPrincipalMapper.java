@@ -33,10 +33,6 @@ public class JwtToPrincipalMapper implements Converter<Jwt, MemberAuthentication
         if (values == null) {
             return List.of();
         }
-        return values.stream().filter(value -> !value.isBlank()).map(value -> switch (value) {
-            case GlobalAuthorities.LEGACY_USER -> GlobalAuthorities.VERIFIED_USER;
-            case GlobalAuthorities.LEGACY_ADMIN -> GlobalAuthorities.ADMIN;
-            default -> value;
-        }).distinct().toList();
+        return values.stream().filter(value -> !value.isBlank()).toList();
     }
 }

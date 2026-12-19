@@ -62,6 +62,8 @@ class IntegrationTestConfiguration {
         return properties -> {
             properties.add("security.jwt.public-key", () -> publicKey.toUri().toString());
             properties.add("security.jwt.private-key", () -> privateKey.toUri().toString());
+            properties.add("JWT_EXPIRES_AT", () -> "60m");
+            properties.add("REFRESH_TOKEN_TTL", () -> "30d");
             properties.add("app.oauth2.google.issuer", google::issuer);
             properties.add("app.oauth2.google.token-uri", google::tokenUri);
             properties.add("app.oauth2.google.client-id", () -> GoogleOidcTestHelper.CLIENT_ID);

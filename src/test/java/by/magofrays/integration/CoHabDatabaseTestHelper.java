@@ -9,6 +9,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 import java.sql.Types;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -98,6 +99,11 @@ final class CoHabDatabaseTestHelper {
     List<String> refreshTokenHashes(UUID memberId) {
         return jdbc.sql("select token_hash from refresh_session where member_id = :memberId")
                 .param("memberId", memberId).query(String.class).list();
+    }
+
+    Instant refreshSessionExpiry(UUID memberId) {
+        return jdbc.sql("select expires_at from refresh_session where member_id = :memberId")
+                .param("memberId", memberId).query(OffsetDateTime.class).single().toInstant();
     }
 
     List<AppliedChange> migrationHistory() {
