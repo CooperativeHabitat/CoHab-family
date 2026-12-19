@@ -23,12 +23,12 @@ public class Family {
 
     private String familyName;
 
-    @OneToMany(mappedBy = "family", fetch = FetchType.EAGER)
+    @OneToMany(mappedBy = "family")
     @Fetch(FetchMode.SUBSELECT)
     @Builder.Default
     private List<FamilyMember> members = new ArrayList<>();
 
-    @ManyToOne
+    @ManyToOne(fetch = FetchType.LAZY)
     private Member createdBy;
 
     @OneToMany(mappedBy = "family")

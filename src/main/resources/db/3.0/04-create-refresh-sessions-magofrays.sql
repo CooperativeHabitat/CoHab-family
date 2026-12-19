@@ -1,6 +1,6 @@
 --liquibase formatted sql
 
---changeset magofrays:create-refresh-sessions
+--changeset magofrays:create-refresh-sessions logicalFilePath:db/4.0/04-create-refresh-sessions.sql
 CREATE TABLE refresh_session (
     id uuid PRIMARY KEY,
     member_id uuid NOT NULL REFERENCES member(id) ON DELETE CASCADE,

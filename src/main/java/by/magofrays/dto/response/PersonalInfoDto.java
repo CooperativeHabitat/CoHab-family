@@ -11,6 +11,7 @@ public record PersonalInfoDto(
         @NotBlank(message = "Заполните фамилию!")
         String lastname,
         @NotNull(message = "Дата рождения не должна быть пустой!")
-        LocalDate birthDate
+        LocalDate birthDate,
+        String email
 ) {
 }

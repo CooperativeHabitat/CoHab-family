@@ -6,9 +6,11 @@ import by.magofrays.dto.request.CreateUpdateFamilyRequest;
 import by.magofrays.dto.request.CreateUpdateRoleRequest;
 import by.magofrays.dto.request.CreateUpdateTaskRequest;
 import by.magofrays.dto.request.DeleteTaskRequest;
+import by.magofrays.dto.request.DeleteRoleRequest;
 import by.magofrays.dto.request.LoginRequest;
 import by.magofrays.dto.request.MarkCheckTaskRequest;
 import by.magofrays.dto.request.RefreshTokenRequest;
+import by.magofrays.dto.request.TaskFilters;
 import by.magofrays.dto.request.RegistrationRequest;
 import by.magofrays.entity.Access;
 
@@ -81,6 +83,14 @@ public final class CoHabTestDataFactory {
 
     public static DeleteTaskRequest removeTask(UUID familyId, UUID taskId) {
         return new DeleteTaskRequest(taskId, familyId);
+    }
+
+    public static DeleteRoleRequest removeRole(UUID familyId, UUID roleId) {
+        return new DeleteRoleRequest(familyId, roleId);
+    }
+
+    public static TaskFilters checkedTasksFor(UUID assignee, LocalDateTime dueTo) {
+        return new TaskFilters(true, true, assignee, null, null, dueTo);
     }
 
     public static MarkCheckTaskRequest mark(UUID taskId) {

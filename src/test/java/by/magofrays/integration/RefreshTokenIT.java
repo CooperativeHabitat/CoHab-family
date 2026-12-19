@@ -1,6 +1,5 @@
 package by.magofrays.integration;
 
-import by.magofrays.entity.SuperRole;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -121,7 +120,7 @@ class RefreshTokenIT extends AbstractIntegrationTest {
     @Test
     void shouldUseCurrentMemberAuthoritiesWhenRefreshing() {
         var login = api.register("member");
-        database.setSuperRole("member", SuperRole.BAD_USER);
+        database.revokeVerifiedAuthority("member");
 
         var refreshed = api.refreshTokens(login.getRefreshToken());
 

@@ -6,11 +6,13 @@ import by.magofrays.dto.request.CreateUpdateFamilyRequest;
 import by.magofrays.dto.request.CreateUpdateRoleRequest;
 import by.magofrays.dto.request.CreateUpdateTaskRequest;
 import by.magofrays.dto.request.DeleteTaskRequest;
+import by.magofrays.dto.request.DeleteRoleRequest;
 import by.magofrays.dto.request.GoogleLoginRequest;
 import by.magofrays.dto.request.InvitationRequest;
 import by.magofrays.dto.request.LoginRequest;
 import by.magofrays.dto.request.MarkCheckTaskRequest;
 import by.magofrays.dto.request.RefreshTokenRequest;
+import by.magofrays.dto.request.TaskFilters;
 import by.magofrays.dto.response.LoginResponse;
 import by.magofrays.dto.response.ReadFamilyMemberDto;
 import by.magofrays.dto.response.ReadMemberDto;
@@ -25,6 +27,7 @@ import org.springframework.test.web.servlet.client.RestTestClient;
 import tools.jackson.databind.JsonNode;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executors;
@@ -42,12 +45,12 @@ final class CoHabApiTestHelper {
     }
 
     LoginResponse register(String username) {
-        return client.post().uri("/api/auth/registration").body(registration(username)).exchange()
+        return client.post().uri("/api/v1/auth/registration").body(registration(username)).exchange()
                 .expectStatus().isCreated().expectBody(LoginResponse.class).returnResult().getResponseBody();
     }
 
     LoginResponse login(LoginRequest request) {
-        return client.post().uri("/api/auth/login").body(request).exchange()
+        return client.post().uri("/api/v1/auth/login").body(request).exchange()
                 .expectStatus().isOk().expectBody(LoginResponse.class).returnResult().getResponseBody();
     }
 
@@ -56,15 +59,15 @@ final class CoHabApiTestHelper {
     }
 
     HttpStatusCode loginStatus(String token, LoginRequest request) {
-        return status(authorize(client.post().uri("/api/auth/login"), token).body(request).exchange());
+        return status(authorize(client.post().uri("/api/v1/auth/login"), token).body(request).exchange());
     }
 
     HttpStatusCode isAuthenticated(String token) {
-        return status(authorize(client.post().uri("/api/auth/isAuthenticated"), token).exchange());
+        return status(authorize(client.post().uri("/api/v1/auth/isAuthenticated"), token).exchange());
     }
 
     HttpStatusCode isUser(String token) {
-        return status(authorize(client.post().uri("/api/auth/isUser"), token).exchange());
+        return status(authorize(client.post().uri("/api/v1/auth/isUser"), token).exchange());
     }
 
     LoginResponse refreshTokens(String refreshToken) {
@@ -86,7 +89,7 @@ final class CoHabApiTestHelper {
     }
 
     private RestTestClient.ResponseSpec refreshRequest(RefreshTokenRequest request) {
-        return client.post().uri("/api/auth/refresh").body(request).exchange();
+        return client.post().uri("/api/v1/auth/refresh").body(request).exchange();
     }
 
     LoginResponse googleLogin(String code) {
@@ -99,40 +102,46 @@ final class CoHabApiTestHelper {
     }
 
     HttpStatusCode googleLoginWithoutRequestHeader(String code) {
-        return status(client.post().uri("/api/auth/google").body(new GoogleLoginRequest(code)).exchange());
+        return status(client.post().uri("/api/v1/auth/google").body(new GoogleLoginRequest(code)).exchange());
     }
 
     private RestTestClient.ResponseSpec googleLoginRequest(String code) {
-        return client.post().uri("/api/auth/google").header("X-Requested-With", "XMLHttpRequest")
+        return client.post().uri("/api/v1/auth/google").header("X-Requested-With", "XMLHttpRequest")
                 .body(new GoogleLoginRequest(code)).exchange();
     }
 
     ReadMemberDto me(String token) {
-        return authorize(client.get().uri("/api/member/"), token).exchange().expectStatus().isOk()
+        return authorize(client.get().uri("/api/v1/member/"), token).exchange().expectStatus().isOk()
                 .expectBody(ReadMemberDto.class).returnResult().getResponseBody();
     }
 
     List<ReadFamilyMemberDto> families(String token) {
-        return authorize(client.get().uri("/api/member/families"), token).exchange().expectStatus().isOk()
+        return authorize(client.get().uri("/api/v1/member/families"), token).exchange().expectStatus().isOk()
                 .expectBody(new ParameterizedTypeReference<List<ReadFamilyMemberDto>>() {})
                 .returnResult().getResponseBody();
     }
 
+    List<ReadFamilyMemberDto> familyMembers(String token, UUID familyId) {
+        return authorize(client.get().uri("/api/v1/family/{familyId}/members", familyId), token).exchange()
+                .expectStatus().isOk().expectBody(new ParameterizedTypeReference<List<ReadFamilyMemberDto>>() {})
+                .returnResult().getResponseBody();
+    }
+
     ReadFamilyMemberDto createFamily(String token, String name) {
-        return authorize(client.post().uri("/api/family/create"), token).body(family(name)).exchange()
+        return authorize(client.post().uri("/api/v1/family/create"), token).body(family(name)).exchange()
                 .expectStatus().isCreated().expectBody(ReadFamilyMemberDto.class).returnResult().getResponseBody();
     }
 
     HttpStatusCode createFamilyStatus(String token, String name) {
-        return status(authorize(client.post().uri("/api/family/create"), token).body(family(name)).exchange());
+        return status(authorize(client.post().uri("/api/v1/family/create"), token).body(family(name)).exchange());
     }
 
     HttpStatusCode renameFamily(String token, CreateUpdateFamilyRequest request) {
-        return status(authorize(client.put().uri("/api/family"), token).body(request).exchange());
+        return status(authorize(client.put().uri("/api/v1/family"), token).body(request).exchange());
     }
 
     Invitation invite(String token, CreateInvitationRequest request) {
-        return authorize(client.post().uri("/api/family/create-invitation"), token).body(request).exchange()
+        return authorize(client.post().uri("/api/v1/family/create-invitation"), token).body(request).exchange()
                 .expectStatus().isCreated().expectBody(Invitation.class).returnResult().getResponseBody();
     }
 
@@ -146,33 +155,38 @@ final class CoHabApiTestHelper {
     }
 
     HttpStatusCode deleteFamily(String token, UUID familyId) {
-        return status(authorize(client.delete().uri("/api/family/{familyId}", familyId), token).exchange());
+        return status(authorize(client.delete().uri("/api/v1/family/{familyId}", familyId), token).exchange());
+    }
+
+    HttpStatusCode leaveFamily(String token, UUID familyId) {
+        return status(authorize(client.delete().uri("/api/v1/family/{familyId}/members/me", familyId), token)
+                .exchange());
     }
 
     HttpStatusCode familyAccessStatus(String token, UUID familyId) {
-        return status(authorize(client.get().uri("/api/family/{familyId}/accesses", familyId), token).exchange());
+        return status(authorize(client.get().uri("/api/v1/family/{familyId}/accesses", familyId), token).exchange());
     }
 
     ReadTaskDto createTask(String token, UUID familyId, String name) {
-        return authorize(client.post().uri("/api/task/create"), token).body(task(familyId, name)).exchange()
+        return authorize(client.post().uri("/api/v1/task/create"), token).body(task(familyId, name)).exchange()
                 .expectStatus().isCreated().expectBody(ReadTaskDto.class).returnResult().getResponseBody();
     }
 
     HttpStatusCode createTaskStatus(String token, CreateUpdateTaskRequest request) {
-        return status(authorize(client.post().uri("/api/task/create"), token).body(request).exchange());
+        return status(authorize(client.post().uri("/api/v1/task/create"), token).body(request).exchange());
     }
 
     HttpStatusCode updateTask(String token, CreateUpdateTaskRequest request) {
-        return status(authorize(client.put().uri("/api/task/update"), token).body(request).exchange());
+        return status(authorize(client.put().uri("/api/v1/task/update"), token).body(request).exchange());
     }
 
     HttpStatusCode deleteTask(String token, DeleteTaskRequest request) {
-        return status(authorize(client.method(HttpMethod.DELETE).uri("/api/task"), token)
+        return status(authorize(client.method(HttpMethod.DELETE).uri("/api/v1/task"), token)
                 .body(request).exchange());
     }
 
     void setTaskProgress(String token, MarkCheckTaskRequest request) {
-        authorize(client.post().uri("/api/task/mark-check"), token).body(request).exchange().expectStatus().isOk();
+        authorize(client.post().uri("/api/v1/task/mark-check"), token).body(request).exchange().expectStatus().isOk();
     }
 
     List<ReadTaskDto> activeTasks(String token, UUID familyId) {
@@ -181,27 +195,52 @@ final class CoHabApiTestHelper {
                 .returnResult().getResponseBody();
     }
 
+    List<ReadTaskDto> assignedTasks(String token) {
+        return authorize(client.get().uri("/api/v1/task"), token).exchange().expectStatus().isOk()
+                .expectBody(new ParameterizedTypeReference<List<ReadTaskDto>>() {}).returnResult().getResponseBody();
+    }
+
+    List<ReadTaskDto> filteredTasks(String token, UUID familyId, TaskFilters filters) {
+        var uri = client.get().uri(builder -> builder.path("/api/v1/task/{familyId}")
+                .queryParamIfPresent("checked", Optional.ofNullable(filters.checked()))
+                .queryParamIfPresent("marked", Optional.ofNullable(filters.marked()))
+                .queryParamIfPresent("issuedTo", Optional.ofNullable(filters.issuedTo()))
+                .queryParamIfPresent("createdBy", Optional.ofNullable(filters.createdBy()))
+                .queryParamIfPresent("dueFrom", Optional.ofNullable(filters.dueFrom()))
+                .queryParamIfPresent("dueTo", Optional.ofNullable(filters.dueTo()))
+                .build(familyId));
+        return authorize(uri, token).exchange().expectStatus().isOk()
+                .expectBody(new ParameterizedTypeReference<List<ReadTaskDto>>() {}).returnResult().getResponseBody();
+    }
+
     HttpStatusCode activeTasksStatus(String token, String familyId) {
         return status(activeTasksRequest(token, familyId));
     }
 
     RoleResponse role(String token, UUID familyId, String name) {
-        var roles = authorize(client.get().uri("/api/role/{familyId}", familyId), token).exchange().expectStatus().isOk()
+        return roles(token, familyId).stream().filter(role -> role.getName().equals(name)).findFirst().orElseThrow();
+    }
+
+    List<RoleResponse> roles(String token, UUID familyId) {
+        return authorize(client.get().uri("/api/v1/role/{familyId}", familyId), token).exchange().expectStatus().isOk()
                 .expectBody(new ParameterizedTypeReference<List<RoleResponse>>() {})
                 .returnResult().getResponseBody();
-        return roles.stream().filter(role -> role.getName().equals(name)).findFirst().orElseThrow();
     }
 
     void attachRole(String token, AttachRoleRequest request) {
-        authorize(client.post().uri("/api/role/attach"), token).body(request).exchange().expectStatus().isOk();
+        authorize(client.post().uri("/api/v1/role/attach"), token).body(request).exchange().expectStatus().isOk();
     }
 
     void updateRole(String token, CreateUpdateRoleRequest request) {
-        authorize(client.put().uri("/api/role"), token).body(request).exchange().expectStatus().isOk();
+        authorize(client.put().uri("/api/v1/role"), token).body(request).exchange().expectStatus().isOk();
     }
 
     HttpStatusCode updateRoleStatus(String token, CreateUpdateRoleRequest request) {
-        return status(authorize(client.put().uri("/api/role"), token).body(request).exchange());
+        return status(authorize(client.put().uri("/api/v1/role"), token).body(request).exchange());
+    }
+
+    HttpStatusCode deleteRole(String token, DeleteRoleRequest request) {
+        return status(authorize(client.method(HttpMethod.DELETE).uri("/api/v1/role"), token).body(request).exchange());
     }
 
     JsonNode openApi() {
@@ -215,12 +254,12 @@ final class CoHabApiTestHelper {
     }
 
     private RestTestClient.ResponseSpec joinRequest(String token, Invitation invitation) {
-        return authorize(client.post().uri("/api/family/use-invitation"), token)
+        return authorize(client.post().uri("/api/v1/family/use-invitation"), token)
                 .body(new InvitationRequest(invitation.getInvitationCode())).exchange();
     }
 
     private RestTestClient.ResponseSpec activeTasksRequest(String token, String familyId) {
-        return authorize(client.get().uri("/api/task/{familyId}/active", familyId), token).exchange();
+        return authorize(client.get().uri("/api/v1/task/{familyId}/active", familyId), token).exchange();
     }
 
     private <T extends RestTestClient.RequestHeadersSpec<?>> T authorize(T request, String token) {

@@ -25,7 +25,7 @@ public class OpenApiConfiguration {
 
     @Bean
     OpenApiCustomizer publicAuthenticationOperations() {
-        return api -> List.of("/api/auth/login", "/api/auth/registration", "/api/auth/google", "/api/auth/refresh")
+        return api -> List.of("/api/v1/auth/login", "/api/v1/auth/registration", "/api/v1/auth/google", "/api/v1/auth/refresh")
                 .forEach(path -> {
                     var item = api.getPaths().get(path);
                     if (item != null && item.getPost() != null) {

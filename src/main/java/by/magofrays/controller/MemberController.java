@@ -5,6 +5,7 @@ import by.magofrays.dto.response.ReadFamilyMemberDto;
 import by.magofrays.dto.response.ReadMemberDto;
 import by.magofrays.security.MemberPrincipal;
 import by.magofrays.service.MemberService;
+import by.magofrays.service.PersonalInfoService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -17,11 +18,12 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 @RestController
-@RequestMapping("api/member")
+@RequestMapping("/api/v1/member")
 @RequiredArgsConstructor
 public class MemberController {
 
     private final MemberService memberService;
+    private final PersonalInfoService profiles;
 
     @GetMapping("/")
     public ResponseEntity<ReadMemberDto> findByUsername(@AuthenticationPrincipal MemberPrincipal principal) {
@@ -41,7 +43,7 @@ public class MemberController {
     @PutMapping
     public ResponseEntity<ReadMemberDto> update(@Valid UpdatePersonalInfoRequest request,
                                               @AuthenticationPrincipal MemberPrincipal principal) {
-        return ResponseEntity.ok(memberService.updatePersonalInfo(principal.getId(), request));
+        return ResponseEntity.ok(profiles.updatePersonalInfo(principal.getId(), request));
     }
 
 }

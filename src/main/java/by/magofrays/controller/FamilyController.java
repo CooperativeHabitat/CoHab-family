@@ -26,15 +26,14 @@ import java.util.UUID;
 
 @RestController
 @RequiredArgsConstructor
-@RequestMapping("api/family")
+@RequestMapping("/api/v1/family")
 public class FamilyController {
     private final FamilyService familyService;
     private final AccessService accessService;
 
     @GetMapping("{familyId}/members")
-    public ResponseEntity<List<ReadFamilyMemberDto>> getFamilyMembers(
-            @PathVariable UUID familyId, @AuthenticationPrincipal MemberPrincipal principal) {
-        return ResponseEntity.ok(familyService.getFamilyMembers(familyId, principal.getId()));
+    public ResponseEntity<List<ReadFamilyMemberDto>> getFamilyMembers(@PathVariable UUID familyId) {
+        return ResponseEntity.ok(familyService.getFamilyMembers(familyId));
     }
 
     @GetMapping("/{familyId}/accesses")
@@ -82,6 +81,13 @@ public class FamilyController {
     ) {
         UUID memberId = principal.getId();
         return ResponseEntity.ok(familyService.updateFamily(request, memberId));
+    }
+
+    @DeleteMapping("/{familyId}/members/me")
+    @Operation(summary = "Выйти из семьи")
+    public ResponseEntity<Void> leave(@PathVariable UUID familyId, @AuthenticationPrincipal MemberPrincipal principal) {
+        familyService.leaveFamily(familyId, principal.getId());
+        return ResponseEntity.noContent().build();
     }
 
     @DeleteMapping("/{familyId}")

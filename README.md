@@ -26,8 +26,7 @@ docker compose up --build cohab-back
 | --- | --- |
 | [1.0 — базовые таблицы](src/main/resources/db/1.0/01-create-table.sql) | `member` и `personal_info` хранят аккаунт и профиль. `family` ссылается на владельца, `family_member` связывает аккаунты с семьями. `role` хранит роли семьи, а `family_member_roles` — их назначения. `task` ссылается на автора и исполнителя через `family_member`. |
 | [2.0 — формат разрешений](src/main/resources/db/2.0/02-update-role.sql) | Переводит `role.access_list` в строковый массив. |
-| [3.0 — приглашения и доступы](src/main/resources/db/3.0/03-complete-upgrade.sql) | Добавляет `invitation`, `global_authority`, `global_authorities_mapping` и индекс актуальных задач. Для входа через Google добавляет `member.email` и `member.google_subject`, делает пароль и дату рождения необязательными. Преобразует старые числовые разрешения в имена и переназначает исторические межсемейные задачи их исходным авторам. |
-| [4.0 — refresh-сессии](src/main/resources/db/4.0/04-create-refresh-sessions.sql) | Добавляет `refresh_session`, где для каждого входа хранятся хэш refresh-токена, владелец и конец срока действия сессии. |
+| [3.0 — авторизация и семейный API](src/main/resources/db/3.0) | Создаёт приглашения, refresh-сессии, глобальные роли и внешние идентификаторы. Переносит email в `personal_info`, идентификаторы Google в `external_identity`, а глобальные роли в `global_authority`. Преобразует старые числовые разрешения семьи в имена. |
 
 Порядок уже применённых миграций виден в PostgreSQL.
 
@@ -39,9 +38,11 @@ ORDER BY orderexecuted;
 
 ## Swagger и OpenAPI
 
+Маршруты CoHab используют префикс `/api/v1`. При регистрации и первом входе через Google CoHab назначает глобальную роль `VERIFIED_USER`. Роли и их назначения хранятся в PostgreSQL.
+
 По умолчанию Swagger UI открыт на [localhost:8080/swagger-ui.html](http://localhost:8080/swagger-ui.html). Спецификация доступна в [JSON](http://localhost:8080/v3/api-docs) и [YAML](http://localhost:8080/v3/api-docs.yaml).
 
-1. Вызовите `POST /api/auth/registration` или `POST /api/auth/login`.
+1. Вызовите `POST /api/v1/auth/registration` или `POST /api/v1/auth/login`.
 2. Нажмите **Authorize** в Swagger UI и вставьте значение `token`.
 3. Вызовите нужную операцию в Swagger UI.
 
@@ -54,7 +55,7 @@ ORDER BY orderexecuted;
 После получения кода клиент отправляет его в CoHab.
 
 ```http
-POST /api/auth/google
+POST /api/v1/auth/google
 Content-Type: application/json
 X-Requested-With: XMLHttpRequest
 
@@ -70,7 +71,7 @@ CoHab сам обменивает код на ID-токен Google и прове
 Для обновления отправьте текущий refresh-токен в теле запроса. Для этой ручки заголовок `Authorization` опускается.
 
 ```http
-POST /api/auth/refresh
+POST /api/v1/auth/refresh
 Content-Type: application/json
 
 {"refreshToken":"REFRESH_TOKEN_FROM_COHAB"}
@@ -80,8 +81,10 @@ Content-Type: application/json
 
 | Операция | Поведение |
 | --- | --- |
-| `DELETE /api/family/{familyId}` | Владелец удаляет семью вместе с её задачами, ролями, записями об участниках и приглашением. Аккаунты пользователей сохраняются. Успешный ответ — `204`, недостаточно прав — `403`, семья отсутствует — `404`. |
-| `GET /api/task/{familyId}/active` | Возвращает задачи семьи без отметки проверки, включая просроченные и отмеченные выполненными. Первым идёт ближайший по дате дедлайн, при равном дедлайне используется идентификатор задачи. Нужен доступ `SHOW_TASKS`. Если подходящих задач нет, возвращается `[]`. |
+| `DELETE /api/v1/family/{familyId}` | Владелец удаляет семью вместе с её задачами, ролями, записями об участниках и приглашением. Аккаунты пользователей сохраняются. Успешный ответ — `204`, недостаточно прав — `403`, семья отсутствует — `404`. |
+| `DELETE /api/v1/family/{familyId}/members/me` | Участник выходит из семьи. Удаляются его назначения семейных ролей и задачи, в которых он был автором или исполнителем. Семья сохраняется. Владелец может удалить семью через отдельную операцию. |
+| `GET /api/v1/task/{familyId}` | Возвращает задачи семьи по возрастанию дедлайна. Фильтры `checked`, `marked`, `issuedTo`, `createdBy`, `dueFrom` и `dueTo` можно комбинировать. `issuedTo` и `createdBy` принимают ID участия в семье. Границы срока включительны. Нужен доступ `SHOW_TASKS`. |
+| `GET /api/v1/task/{familyId}/active` | Возвращает непроверенные задачи, включая просроченные и выполненные. Принимает те же фильтры с фиксированным значением `checked=false`. |
 
 ## Тесты и GitHub Actions
 

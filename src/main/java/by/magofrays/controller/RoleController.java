@@ -7,14 +7,12 @@ import by.magofrays.dto.response.AccessResponse;
 import by.magofrays.dto.response.ReadFamilyMemberDto;
 import by.magofrays.dto.response.RoleResponse;
 import by.magofrays.entity.Access;
-import by.magofrays.security.MemberPrincipal;
 import by.magofrays.service.RoleService;
 import by.magofrays.validation.UpdateGroup;
 import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
@@ -24,15 +22,15 @@ import java.util.stream.Stream;
 
 @RestController
 @RequiredArgsConstructor
-@RequestMapping("api/role")
+@RequestMapping("/api/v1/role")
 public class RoleController {
     private final RoleService roleService;
 
 
     @GetMapping("{familyId}")
     public ResponseEntity<List<RoleResponse>> getFamilyRoles(
-            @PathVariable @NotNull UUID familyId, @AuthenticationPrincipal MemberPrincipal principal) {
-        return ResponseEntity.ok(roleService.getFamilyRoles(familyId, principal.getId()));
+            @PathVariable @NotNull UUID familyId) {
+        return ResponseEntity.ok(roleService.getFamilyRoles(familyId));
     }
 
     @GetMapping("/accesses")
@@ -47,38 +45,33 @@ public class RoleController {
 
     @PostMapping
     public ResponseEntity<RoleResponse> createRole(
-            @RequestBody @Validated CreateUpdateRoleRequest request,
-            @AuthenticationPrincipal MemberPrincipal principal) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(roleService.createRole(request, principal.getId()));
+            @RequestBody @Validated CreateUpdateRoleRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(roleService.createRole(request));
     }
 
     @DeleteMapping
-    public ResponseEntity<Void> deleteRole(@RequestBody @Validated DeleteRoleRequest request,
-                                          @AuthenticationPrincipal MemberPrincipal principal) {
-        roleService.deleteRole(request, principal.getId());
+    public ResponseEntity<Void> deleteRole(@RequestBody @Validated DeleteRoleRequest request) {
+        roleService.deleteRole(request);
         return ResponseEntity.noContent().build();
     }
 
     @PutMapping
     public ResponseEntity<RoleResponse> updateRole(
-            @RequestBody @Validated({UpdateGroup.class}) CreateUpdateRoleRequest request,
-            @AuthenticationPrincipal MemberPrincipal principal) {
-        return ResponseEntity.ok(roleService.updateRole(request, principal.getId()));
+            @RequestBody @Validated({UpdateGroup.class}) CreateUpdateRoleRequest request) {
+        return ResponseEntity.ok(roleService.updateRole(request));
     }
 
     @PostMapping("/attach")
     public ResponseEntity<ReadFamilyMemberDto> attachRole(
-            @RequestBody @Validated AttachRoleRequest request,
-            @AuthenticationPrincipal MemberPrincipal principal
+            @RequestBody @Validated AttachRoleRequest request
     ) {
-        return ResponseEntity.ok(roleService.attachRoleToMember(request, principal.getId()));
+        return ResponseEntity.ok(roleService.attachRoleToMember(request));
     }
 
     @PostMapping("/detach")
     public ResponseEntity<ReadFamilyMemberDto> detachRole(
-            @RequestBody @Validated AttachRoleRequest request,
-            @AuthenticationPrincipal MemberPrincipal principal
+            @RequestBody @Validated AttachRoleRequest request
     ) {
-        return ResponseEntity.ok(roleService.detachRoleFromMember(request, principal.getId()));
+        return ResponseEntity.ok(roleService.detachRoleFromMember(request));
     }
 }

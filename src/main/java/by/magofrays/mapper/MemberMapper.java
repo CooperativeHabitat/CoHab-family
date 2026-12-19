@@ -35,9 +35,6 @@ public abstract class MemberMapper {
     @Mapping(target = "personalInfo", ignore = true)
     @Mapping(target = "familyMembers", ignore = true)
     @Mapping(target = "createdFamilies", ignore = true)
-    @Mapping(target = "googleSubject", ignore = true)
-    @Mapping(target = "email", ignore = true)
-    @Mapping(target = "superRole", ignore = true)
     @Mapping(target = "globalAuthorities", ignore = true)
     public abstract Member toEntity(RegistrationRequest registrationRequest);
 

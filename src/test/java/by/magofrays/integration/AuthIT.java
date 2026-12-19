@@ -1,6 +1,5 @@
 package by.magofrays.integration;
 
-import by.magofrays.entity.SuperRole;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -57,7 +56,7 @@ class AuthIT extends AbstractIntegrationTest {
     @Test
     void shouldRequireUserAuthorityWhenCreatingFamily() {
         api.register("member");
-        database.setSuperRole("member", SuperRole.BAD_USER);
+        database.revokeVerifiedAuthority("member");
         var token = api.login(login("member")).getToken();
 
         var status = api.createFamilyStatus(token, "Новая семья");
@@ -75,7 +74,7 @@ class AuthIT extends AbstractIntegrationTest {
 
         assertThat(login.getExpiresAt()).isNotBlank();
         assertThat(login.getRefreshToken()).isNotBlank();
-        assertThat(api.me(login.getToken()).email()).isEqualTo("google-test@example.com");
+        assertThat(api.me(login.getToken()).personalInfo().email()).isEqualTo("google-test@example.com");
     }
 
     @Test
@@ -87,7 +86,7 @@ class AuthIT extends AbstractIntegrationTest {
         var secondLogin = api.googleLogin(secondCode);
 
         assertThat(api.me(secondLogin.getToken())).isEqualTo(api.me(firstLogin.getToken()));
-        assertThat(api.me(secondLogin.getToken()).email()).isEqualTo("google-test@example.com");
+        assertThat(api.me(secondLogin.getToken()).personalInfo().email()).isEqualTo("google-test@example.com");
     }
 
     @Test

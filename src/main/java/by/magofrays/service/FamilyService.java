@@ -5,14 +5,13 @@ import by.magofrays.configuration.UserProperties;
 import by.magofrays.dto.request.CreateInvitationRequest;
 import by.magofrays.dto.request.CreateUpdateFamilyRequest;
 import by.magofrays.dto.response.ReadFamilyMemberDto;
-import by.magofrays.entity.Access;
+import by.magofrays.dto.response.NotificationMessage;
 import by.magofrays.entity.Family;
 import by.magofrays.entity.FamilyMember;
 import by.magofrays.entity.Invitation;
 import by.magofrays.entity.Member;
-import by.magofrays.entity.SuperRole;
 import by.magofrays.exception.BusinessException;
-import by.magofrays.mapper.MemberMapper;
+import by.magofrays.security.GlobalAuthorities;
 import by.magofrays.repository.FamilyMemberRepository;
 import by.magofrays.repository.FamilyRepository;
 import by.magofrays.repository.InvitationRepository;
@@ -21,20 +20,18 @@ import by.magofrays.repository.RoleRepository;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.RandomStringUtils;
 import org.springframework.http.HttpStatus;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.TimeUnit;
 
 @Service
 @RequiredArgsConstructor
 public class FamilyService {
     private final FamilyRepository familyRepository;
-    private final MemberMapper memberMapper;
+    private final FamilyMembershipReader membershipReader;
     private final UserProperties userProperties;
     private final FamilyProperties familyProperties;
     private final MemberRepository memberRepository;
@@ -46,39 +43,23 @@ public class FamilyService {
     private final NotificationService notificationService;
 
     @Transactional(readOnly = true)
-    public List<ReadFamilyMemberDto> getFamilyMembers(UUID familyId, UUID memberId) {
-        accessService.requireAccess(familyId, memberId, Access.SHOW_MEMBERS);
-        return familyMemberRepository.findByFamily_Id(familyId).stream().map(memberMapper::toDto).toList();
+    public List<ReadFamilyMemberDto> getFamilyMembers(UUID familyId) {
+        return membershipReader.toDtos(familyMemberRepository.findFamilyMemberships(familyId));
     }
 
     @Transactional
     public Invitation createInvitation(CreateInvitationRequest request, UUID memberId) {
         var family = requireFamilyForUpdate(request.familyId());
-        var creator = accessService.requireAccess(family, memberId, Access.GENERATE_INVITE_LINK);
+        var creator = accessService.requireMembership(family.getId(), memberId);
         var invitation = invitationRepository.findById(family.getId()).orElseGet(Invitation::new);
         invitation.setFamilyId(family.getId());
         invitation.setInvitationCode(RandomStringUtils.secure().nextAlphanumeric(8));
         invitation.setNumMembers(request.numMembers());
         invitation.setExpiresAt(request.expiresAt());
-        notificationService.sendNotificationFamily("create-invitation",
+        notificationService.sendNotificationFamily(new NotificationMessage.Content("create-invitation",
                 "%s создал код-приглашение".formatted(creator.getMember().getUsername()),
-                getClass().getName(), family, memberId);
+                getClass().getSimpleName()), family, memberId);
         return invitationRepository.save(invitation);
-    }
-
-    @Scheduled(fixedDelay = 2, timeUnit = TimeUnit.HOURS)
-    @Transactional
-    public void cleanExpiredInvitations() {
-        var now = LocalDateTime.now();
-        for (var expired : invitationRepository.findAllByExpiresAtLessThanEqualOrderByFamilyId(now)) {
-            var family = familyRepository.findForUpdate(expired.getFamilyId());
-            if (family.isPresent()
-                    && invitationRepository.deleteByInvitationCodeAndExpiresAtLessThanEqual(
-                            expired.getInvitationCode(), now) > 0) {
-                notificationService.sendNotificationFamily("delete-invitation", "Код приглашения в семью истёк",
-                        getClass().getName(), family.get(), null);
-            }
-        }
     }
 
     @Transactional
@@ -98,22 +79,23 @@ public class FamilyService {
         }
         var member = requireMember(memberId);
         var familyMember = addMemberToFamily(family, member);
+        accessService.updateAccesses(familyId, memberId);
         if (invitation.getNumMembers() == 1) {
             invitationRepository.delete(invitation);
         } else {
             invitation.setNumMembers(invitation.getNumMembers() - 1);
         }
-        notificationService.sendNotificationFamily("invite-member",
+        notificationService.sendNotificationFamily(new NotificationMessage.Content("invite-member",
                 "%s вступил в семью по коду-приглашению".formatted(member.getUsername()),
-                getClass().getName(), family, memberId);
-        return memberMapper.toDto(familyMember);
+                getClass().getSimpleName()), family, memberId);
+        return membershipReader.toDto(familyMember);
     }
 
     @Transactional
     public ReadFamilyMemberDto createFamily(String familyName, UUID memberId) {
         var owner = requireMember(memberId);
-        if (owner.getFamilyMembers().size() >= userProperties.getMaxFamilies()
-                && owner.getSuperRole() == SuperRole.USER) {
+        if (familyMemberRepository.countMemberships(memberId) >= userProperties.getMaxFamilies()
+                && owner.getGlobalAuthorities().stream().noneMatch(role -> GlobalAuthorities.ADMIN.equals(role.getName()))) {
             throw new BusinessException(HttpStatus.BAD_REQUEST,
                     "Пользователь не может создать более " + userProperties.getMaxFamilies() + " семей!");
         }
@@ -123,20 +105,21 @@ public class FamilyService {
         var ownerFamilyMember = addMemberToFamily(family, owner);
         ownerFamilyMember.addRole(roles.getFirst());
         roles.getFirst().addFamilyMember(ownerFamilyMember);
-        notificationService.sendNotificationFamily("create-family", "Семья была создана",
-                getClass().getName(), family, null);
-        return memberMapper.toDto(ownerFamilyMember);
+        accessService.updateAccesses(family.getId(), memberId);
+        notificationService.sendNotificationFamily(new NotificationMessage.Content("create-family", "Семья была создана",
+                getClass().getSimpleName()), family, null);
+        return membershipReader.toDto(ownerFamilyMember);
     }
 
     @Transactional
     public ReadFamilyMemberDto updateFamily(CreateUpdateFamilyRequest request, UUID memberId) {
         var family = requireFamilyForUpdate(request.familyId());
-        var familyMember = accessService.requireAccess(family, memberId, Access.RENAME_FAMILY);
+        var familyMember = accessService.requireMembership(family.getId(), memberId);
         if (!family.getFamilyName().equals(request.familyName())) {
             ensureNameAvailable(request.familyName(), family.getCreatedBy().getId());
             family.setFamilyName(request.familyName());
         }
-        return memberMapper.toDto(familyMember);
+        return membershipReader.toDto(familyMember);
     }
 
     @Transactional
@@ -145,17 +128,31 @@ public class FamilyService {
         if (!family.getCreatedBy().getId().equals(memberId)) {
             throw new BusinessException(HttpStatus.FORBIDDEN, "Удалить семью может только её владелец");
         }
-        family.getMembers().forEach(member -> accessService.evictAccesses(familyId, member.getMember().getId()));
+        familyMemberRepository.findMemberIds(familyId).forEach(memberIdToEvict ->
+                accessService.evictAccesses(familyId, memberIdToEvict));
         familyRepository.deleteWithDependents(familyId);
+    }
+
+    @Transactional
+    public void leaveFamily(UUID familyId, UUID memberId) {
+        var family = requireFamilyForUpdate(familyId);
+        if (family.getCreatedBy().getId().equals(memberId)) {
+            throw new BusinessException(HttpStatus.CONFLICT, "Владелец может удалить семью");
+        }
+        var membership = accessService.requireMembership(familyId, memberId);
+        notificationService.sendNotificationFamily(new NotificationMessage.Content("leave-family",
+                "%s вышел из семьи".formatted(membership.getMember().getUsername()), getClass().getSimpleName()),
+                family, memberId);
+        accessService.evictAccesses(familyId, memberId);
+        familyMemberRepository.deleteMembership(membership.getId());
     }
 
     private FamilyMember addMemberToFamily(Family family, Member member) {
         var familyMember = FamilyMember.builder().family(family).member(member).build();
-        var role = roleRepository.findByNameAndFamily_Id(familyProperties.getUserRoleName(), family.getId())
+        var role = roleRepository.findRoleByName(familyProperties.getUserRoleName(), family.getId())
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND,
                         "Отсутствует основная роль: " + familyProperties.getUserRoleName()));
         familyMember.addRole(role);
-        member.getFamilyMembers().add(familyMember);
         family.addMember(familyMember);
         familyMemberRepository.save(familyMember);
         role.addFamilyMember(familyMember);
@@ -173,7 +170,7 @@ public class FamilyService {
     }
 
     private void ensureNameAvailable(String familyName, UUID creatorId) {
-        if (familyRepository.existsByCreatedBy_IdAndFamilyName(creatorId, familyName)) {
+        if (familyRepository.existsByOwnerAndName(creatorId, familyName)) {
             throw new BusinessException(HttpStatus.CONFLICT, "Семья с таким названием уже существует");
         }
     }

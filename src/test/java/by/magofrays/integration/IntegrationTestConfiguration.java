@@ -62,11 +62,11 @@ class IntegrationTestConfiguration {
         return properties -> {
             properties.add("security.jwt.public-key", () -> publicKey.toUri().toString());
             properties.add("security.jwt.private-key", () -> privateKey.toUri().toString());
-            properties.add("app.oauth2.trusted-issuers.google-issuer", google::issuer);
-            properties.add("app.oauth2.trusted-issuers.google-token-uri", google::tokenUri);
-            properties.add("app.oauth2.trusted-issuers.google-client-id", () -> GoogleOidcTestHelper.CLIENT_ID);
-            properties.add("app.oauth2.trusted-issuers.google-client-secret", () -> GoogleOidcTestHelper.CLIENT_SECRET);
-            properties.add("app.oauth2.trusted-issuers.google-redirect-uri", () -> GoogleOidcTestHelper.REDIRECT_URI);
+            properties.add("app.oauth2.google.issuer", google::issuer);
+            properties.add("app.oauth2.google.token-uri", google::tokenUri);
+            properties.add("app.oauth2.google.client-id", () -> GoogleOidcTestHelper.CLIENT_ID);
+            properties.add("app.oauth2.google.client-secret", () -> GoogleOidcTestHelper.CLIENT_SECRET);
+            properties.add("app.oauth2.google.redirect-uri", () -> GoogleOidcTestHelper.REDIRECT_URI);
         };
     }
 

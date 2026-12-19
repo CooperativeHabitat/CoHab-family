@@ -6,9 +6,9 @@ import by.magofrays.dto.request.RefreshTokenRequest;
 import by.magofrays.dto.request.RegistrationRequest;
 import by.magofrays.dto.response.LoginResponse;
 import by.magofrays.security.AuthTokenService;
-import by.magofrays.security.GoogleSignIn;
+import by.magofrays.entity.IdentityProvider;
+import by.magofrays.security.AuthService;
 import by.magofrays.security.MemberAuthenticationToken;
-import by.magofrays.service.MemberService;
 import by.magofrays.validation.LoginGroup;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -30,12 +30,11 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequiredArgsConstructor
-@RequestMapping("/api/auth")
+@RequestMapping("/api/v1/auth")
 public class AuthController {
     private final AuthTokenService tokens;
     private final AuthenticationManager authenticationManager;
-    private final MemberService memberService;
-    private final GoogleSignIn googleSignIn;
+    private final AuthService authService;
 
     @Operation(summary = "Получить access- и refresh-токены по логину и паролю")
     @PostMapping("/login")
@@ -48,7 +47,7 @@ public class AuthController {
     @Operation(summary = "Зарегистрировать пользователя и получить пару токенов")
     @PostMapping("/registration")
     public ResponseEntity<LoginResponse> registration(@RequestBody @Validated RegistrationRequest request) {
-        return tokenResponse(HttpStatus.CREATED, tokens.issue(memberService.register(request)));
+        return tokenResponse(HttpStatus.CREATED, tokens.issue(authService.register(request)));
     }
 
     @Operation(summary = "Обменять код авторизации Google на пару токенов CoHab",
@@ -63,7 +62,7 @@ public class AuthController {
             @Parameter(example = "XMLHttpRequest") @RequestHeader("X-Requested-With")
             @Pattern(regexp = "(?i)XMLHttpRequest") String requestedWith,
             @RequestBody @Validated GoogleLoginRequest request) {
-        return tokenResponse(HttpStatus.OK, tokens.issue(googleSignIn.authenticate(request.code())));
+        return tokenResponse(HttpStatus.OK, tokens.issue(authService.signIn(IdentityProvider.GOOGLE, request.code())));
     }
 
     @Operation(summary = "Обновить access-токен CoHab",

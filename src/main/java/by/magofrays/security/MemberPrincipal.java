@@ -9,7 +9,6 @@ import org.springframework.security.core.userdetails.UserDetails;
 
 import java.util.List;
 import java.util.UUID;
-import java.util.stream.Stream;
 
 @Getter
 public final class MemberPrincipal implements UserDetails {
@@ -20,10 +19,7 @@ public final class MemberPrincipal implements UserDetails {
     private final List<GrantedAuthority> authorities;
 
     public MemberPrincipal(Member member) {
-        this(member.getId(), member.getUsername(), member.getPassword(), Stream.concat(
-                Stream.of(member.getSuperRole().getAuthority()),
-                member.getGlobalAuthorities().stream().map(authority -> authority.getName())
-        ).toList());
+        this(member.getId(), member.getUsername(), member.getPassword(), member.getGlobalAuthorities().stream().map(authority -> authority.getName()).toList());
     }
 
     public MemberPrincipal(UUID id, String username, String password, List<String> authorities) {

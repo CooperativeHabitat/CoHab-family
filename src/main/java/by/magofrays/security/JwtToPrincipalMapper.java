@@ -27,10 +27,16 @@ public class JwtToPrincipalMapper implements Converter<Jwt, MemberAuthentication
     }
 
     private List<String> scopes(Jwt jwt) {
-        if (jwt.getClaims().get("scope") instanceof String scope) {
-            return Arrays.stream(scope.split(" +")).filter(value -> !value.isBlank()).toList();
+        var rawScope = jwt.getClaims().get("scope");
+        var values = rawScope instanceof String scope ? Arrays.asList(scope.split(" +"))
+                : jwt.getClaimAsStringList("scope");
+        if (values == null) {
+            return List.of();
         }
-        var values = jwt.getClaimAsStringList("scope");
-        return values == null ? List.of() : values;
+        return values.stream().filter(value -> !value.isBlank()).map(value -> switch (value) {
+            case GlobalAuthorities.LEGACY_USER -> GlobalAuthorities.VERIFIED_USER;
+            case GlobalAuthorities.LEGACY_ADMIN -> GlobalAuthorities.ADMIN;
+            default -> value;
+        }).distinct().toList();
     }
 }

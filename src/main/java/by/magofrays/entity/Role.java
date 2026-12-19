@@ -20,13 +20,13 @@ public class Role {
     private String name;
     private Integer value; // to understand hierarchy
 
-    @ManyToOne
+    @ManyToOne(fetch = FetchType.LAZY)
     Family family;
 
     @Builder.Default
     private List<String> accessList = new ArrayList<>();
 
-    @ManyToMany(fetch = FetchType.EAGER)
+    @ManyToMany
     @JoinTable(
             name = "family_member_roles",
             joinColumns = @JoinColumn(name = "roles_id"),
@@ -49,10 +49,4 @@ public class Role {
         familyMembers.remove(familyMember);
     }
 
-    @PreRemove
-    private void preRemove() {
-        for (FamilyMember member : familyMembers) {
-            member.getRoles().remove(this);
-        }
-    }
 }

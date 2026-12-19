@@ -20,17 +20,10 @@ public class Member {
 
     private String username;
 
-    private String email;
-
-    private String googleSubject;
-
     @OneToOne(mappedBy = "member", cascade = CascadeType.ALL, orphanRemoval = true)
     private PersonalInfo personalInfo;
 
     private String password;
-
-    @Enumerated(EnumType.ORDINAL)
-    private SuperRole superRole;
 
     @OneToMany(mappedBy = "member")
     @Builder.Default

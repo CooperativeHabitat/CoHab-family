@@ -7,7 +7,6 @@ import by.magofrays.repository.MemberRepository;
 import by.magofrays.repository.RefreshSessionRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,7 +18,6 @@ import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
-import java.util.concurrent.TimeUnit;
 
 @Service
 @RequiredArgsConstructor
@@ -50,7 +48,7 @@ public class AuthTokenService {
         if (!session.getExpiresAt().isAfter(Instant.now())) {
             throw invalidRefreshToken();
         }
-        var principal = members.findById(session.getMemberId()).map(MemberPrincipal::new)
+        var principal = members.findProfileWithAuthorities(session.getMemberId()).map(MemberPrincipal::new)
                 .orElseThrow(this::invalidRefreshToken);
 
         String nextRefreshToken = generateRefreshToken();
@@ -58,7 +56,6 @@ public class AuthTokenService {
         return tokenPair(principal, nextRefreshToken);
     }
 
-    @Scheduled(fixedDelay = 1, timeUnit = TimeUnit.DAYS)
     @Transactional
     public void deleteExpiredSessions() {
         sessions.deleteExpired(Instant.now());

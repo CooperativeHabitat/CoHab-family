@@ -5,9 +5,14 @@ databaseChangeLog:
   # Перевод списка разрешений ролей в строковый массив.
   - include:
       file: db/2.0/02-update-role.sql
-  # Приглашения, глобальные разрешения и индекс актуальных задач.
+  # Миграции ветки авторизации и семейного API.
   - include:
-      file: db/3.0/03-complete-upgrade.sql
-  # Сессии для обновления access-токенов CoHab.
+      file: db/3.0/01-member-google-and-authorities-magofrays.sql
   - include:
-      file: db/4.0/04-create-refresh-sessions.sql
+      file: db/3.0/02-normalize-legacy-role-accesses-magofrays.sql
+  - include:
+      file: db/3.0/03-family-invitations-and-active-tasks-magofrays.sql
+  - include:
+      file: db/3.0/04-create-refresh-sessions-magofrays.sql
+  - include:
+      file: db/3.0/05-external-identities-and-global-roles-magofrays.sql

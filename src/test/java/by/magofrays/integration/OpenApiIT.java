@@ -11,8 +11,8 @@ class OpenApiIT extends AbstractIntegrationTest {
 
     @Test
     void shouldDescribeNewOperationsAndBearerAuthenticationWhenOpenApiIsRequested() {
-        var activePath = "/paths/~1api~1task~1{familyId}~1active/get";
-        var deletePath = "/paths/~1api~1family~1{familyId}/delete";
+        var activePath = "/paths/~1api~1v1~1task~1{familyId}~1active/get";
+        var deletePath = "/paths/~1api~1v1~1family~1{familyId}/delete";
 
         var spec = api.openApi();
 
@@ -20,8 +20,8 @@ class OpenApiIT extends AbstractIntegrationTest {
                 .isEqualTo("#/components/schemas/ReadTaskDto");
         assertThat(spec.at(deletePath + "/responses/204").isObject()).isTrue();
         assertThat(spec.at("/components/securitySchemes/bearerAuth/scheme").asString()).isEqualTo("bearer");
-        assertThat(spec.at("/paths/~1api~1auth~1login/post/security").isArray()).isTrue();
-        assertThat(spec.at("/paths/~1api~1auth~1login/post/security").size()).isZero();
+        assertThat(spec.at("/paths/~1api~1v1~1auth~1login/post/security").isArray()).isTrue();
+        assertThat(spec.at("/paths/~1api~1v1~1auth~1login/post/security").size()).isZero();
     }
 
     @Test
@@ -37,7 +37,7 @@ class OpenApiIT extends AbstractIntegrationTest {
     @Test
     void shouldDescribeTheAuthorizationCodeWhenGoogleLoginIsDocumented() {
         var requestSchema = "/components/schemas/GoogleLoginRequest";
-        var googleLogin = "/paths/~1api~1auth~1google/post";
+        var googleLogin = "/paths/~1api~1v1~1auth~1google/post";
 
         var spec = api.openApi();
 
@@ -48,7 +48,7 @@ class OpenApiIT extends AbstractIntegrationTest {
 
     @Test
     void shouldDescribeHowToRefreshWithoutBearerAuthentication() {
-        var refreshPath = "/paths/~1api~1auth~1refresh/post";
+        var refreshPath = "/paths/~1api~1v1~1auth~1refresh/post";
         var requestProperty = "/components/schemas/RefreshTokenRequest/properties/refreshToken";
 
         var spec = api.openApi();

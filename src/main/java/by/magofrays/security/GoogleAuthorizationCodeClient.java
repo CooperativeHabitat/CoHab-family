@@ -1,7 +1,7 @@
 package by.magofrays.security;
 
 import by.magofrays.exception.BusinessException;
-import by.magofrays.security.properties.OAuth2IssuerProperties;
+import by.magofrays.security.properties.GoogleOAuthProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -18,10 +18,10 @@ import java.time.Duration;
 
 @Component
 class GoogleAuthorizationCodeClient {
-    private final OAuth2IssuerProperties properties;
+    private final GoogleOAuthProperties properties;
     private final RestClient client;
 
-    GoogleAuthorizationCodeClient(OAuth2IssuerProperties properties) {
+    GoogleAuthorizationCodeClient(GoogleOAuthProperties properties) {
         this.properties = properties;
         var http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
         var requests = new JdkClientHttpRequestFactory(http);
@@ -30,20 +30,20 @@ class GoogleAuthorizationCodeClient {
     }
 
     String exchange(String code) {
-        if (!StringUtils.hasText(properties.googleClientId()) || !StringUtils.hasText(properties.googleClientSecret())
-                || !StringUtils.hasText(properties.googleRedirectUri())) {
+        if (!StringUtils.hasText(properties.clientId()) || !StringUtils.hasText(properties.clientSecret())
+                || !StringUtils.hasText(properties.redirectUri())) {
             throw new BusinessException(HttpStatus.SERVICE_UNAVAILABLE, "Вход через Google не настроен");
         }
 
         var form = new LinkedMultiValueMap<String, String>();
         form.add("grant_type", "authorization_code");
         form.add("code", code);
-        form.add("client_id", properties.googleClientId());
-        form.add("client_secret", properties.googleClientSecret());
-        form.add("redirect_uri", properties.googleRedirectUri());
+        form.add("client_id", properties.clientId());
+        form.add("client_secret", properties.clientSecret());
+        form.add("redirect_uri", properties.redirectUri());
 
         try {
-            var tokens = client.post().uri(properties.googleTokenUri())
+            var tokens = client.post().uri(properties.tokenUri())
                     .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                     .accept(MediaType.APPLICATION_JSON)
                     .body(form)

@@ -11,6 +11,7 @@ import java.util.stream.Stream;
 
 import static by.magofrays.integration.CoHabTestDataFactory.changeDeadline;
 import static by.magofrays.integration.CoHabTestDataFactory.check;
+import static by.magofrays.integration.CoHabTestDataFactory.checkedTasksFor;
 import static by.magofrays.integration.CoHabTestDataFactory.invitation;
 import static by.magofrays.integration.CoHabTestDataFactory.mark;
 import static by.magofrays.integration.CoHabTestDataFactory.removeTask;
@@ -234,5 +235,23 @@ class TaskIT extends AbstractIntegrationTest {
 
         assertThat(status).isEqualTo(FORBIDDEN);
         assertThat(database.taskExists(task.id())).isTrue();
+    }
+
+    @Test
+    void shouldCombineStatusAssigneeAndDeadlineWhenTasksAreFiltered() {
+        var owner = api.register("owner").getToken();
+        var membership = api.createFamily(owner, "Семья");
+        var familyId = membership.getFamily().id();
+        var matching = api.createTask(owner, familyId, "Проверена до дедлайна");
+        var later = api.createTask(owner, familyId, "Проверена после дедлайна");
+        api.createTask(owner, familyId, "Ещё в работе");
+        var deadline = LocalDateTime.now().withNano(0);
+        database.setTaskState(matching.id(), deadline, true, true);
+        database.setTaskState(later.id(), deadline.plusHours(1), true, true);
+        var filters = checkedTasksFor(membership.getId(), deadline);
+
+        var tasks = api.filteredTasks(owner, familyId, filters);
+
+        assertThat(tasks).extracting(ReadTaskDto::id).containsExactly(matching.id());
     }
 }
